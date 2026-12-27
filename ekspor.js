@@ -1,22 +1,25 @@
 /* Rekap kehadiran: susun data, cetak, dan unduh Excel. Semua dibuat di browser. */
-const STATUS_REKAP = ['hadir', 'terlambat', 'izin', 'sakit', 'alpa'];
-const JUDUL_STATUS = ['Hadir', 'Terlambat', 'Izin', 'Sakit', 'Alpa', 'Kosong'];
+/* Terlambat tetap dihitung hadir; kolom Terlambat (kali) dan Menit adalah rinciannya. */
+const JUDUL_STATUS = ['Hadir', 'Izin', 'Sakit', 'Alpa', 'Kosong', 'Terlambat', 'Menit'];
+const NAMA_STATUS = { hadir: 'Hadir', terlambat: 'Hadir (terlambat)', izin: 'Izin', sakit: 'Sakit', alpa: 'Alpa' };
 
 /* Satu kelompok per kelas. Hari sekolah = tanggal yang punya catatan di kelas mana pun. */
 function susunRekap(murid, catatan) {
   const tanggal = [...new Set(catatan.map((c) => c.tanggal))].sort();
-  const peta = new Map(catatan.map((c) => [`${c.tanggal}|${c.nis}`, c.status.trim().toLowerCase()]));
+  const peta = new Map(catatan.map((c) => [`${c.tanggal}|${c.nis}`, { status: c.status.trim().toLowerCase(), menit: c.menit }]));
   const kelas = [...new Set(murid.map((m) => m.kelas))].map((nama) => ({
     nama,
     murid: murid.filter((m) => m.kelas === nama).map((m) => {
-      const status = tanggal.map((t) => peta.get(`${t}|${m.nis}`) || '');
-      return { ...m, status, jumlah: [...STATUS_REKAP, ''].map((s) => status.filter((x) => x === s).length) };
+      const c = tanggal.map((t) => peta.get(`${t}|${m.nis}`) || { status: '', menit: 0 });
+      const n = (...s) => c.filter((x) => s.includes(x.status)).length;
+      return { ...m, status: c.map((x) => x.status), menitHarian: c.map((x) => x.menit),
+        jumlah: [n('hadir', 'terlambat'), n('izin'), n('sakit'), n('alpa'), n(''), n('terlambat'), c.reduce((j, x) => j + x.menit, 0)] };
     }),
   }));
   return { tanggal, kelas };
 }
 
-const huruf = (s) => s.charAt(0).toUpperCase();
+const huruf = (s) => (s === 'terlambat' ? 'H*' : s.charAt(0).toUpperCase());
 const tanggalPanjang = (t) => new Date(`${t}T00:00:00Z`).toLocaleDateString('id-ID', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
 
 function gambarCetak(wadah, { tanggal, kelas }, { sekolah, logo, dari, sampai, ttd, hariIni }) {
@@ -38,7 +41,7 @@ function gambarCetak(wadah, { tanggal, kelas }, { sekolah, logo, dari, sampai, t
     th.append(baris('th', [['No'], ['NIS'], ['Nama'], ...(rinci ? tanggal.map((t) => [lintasBulan ? `${+t.slice(8)}/${+t.slice(5, 7)}` : String(+t.slice(8)), 'tgl']) : []), ...JUDUL_STATUS.map((j) => [j, 'jml'])]));
     k.murid.forEach((m, i) => tb.append(baris('td', [[i + 1], [m.nis], [m.nama], ...(rinci ? m.status.map((s) => [huruf(s), 'tgl']) : []), ...m.jumlah.map((n) => [n, 'jml'])])));
     tabel.append(th, tb);
-    hal.append(kepala, tabel, el('p', `${rinci ? 'H = hadir, T = terlambat, I = izin, S = sakit, A = alpa. ' : ''}Hari sekolah tercatat: ${tanggal.length}.`, 'keterangan'), tt);
+    hal.append(kepala, tabel, el('p', `${rinci ? 'H = hadir, H* = hadir tetapi terlambat, I = izin, S = sakit, A = alpa. ' : ''}Terlambat = berapa kali (sudah termasuk Hadir), Menit = total menit terlambat. Hari sekolah tercatat: ${tanggal.length}.`, 'keterangan'), tt);
     return hal;
   }));
 }
@@ -84,10 +87,10 @@ function unduhExcel(rekap, murid, catatan, namaBerkas) {
   const blob = buatXlsx([
     { nama: 'Rekap', lebar: [14, 28, 10, ...tanggal.map(() => 11), ...JUDUL_STATUS.map(() => 10)],
       baris: [['NIS', 'Nama', 'Kelas', ...tanggal, ...JUDUL_STATUS], ...kelas.flatMap((k) => k.murid.map((m) => [m.nis, m.nama, m.kelas, ...m.status.map(huruf), ...m.jumlah]))] },
-    { nama: 'Rincian', lebar: [12, 8, 14, 28, 10, 12, 10],
-      baris: [['Tanggal', 'Jam', 'NIS', 'Nama', 'Kelas', 'Status', 'Metode'], ...catatan.filter((c) => orang.has(c.nis))
+    { nama: 'Rincian', lebar: [12, 8, 8, 14, 28, 10, 18, 10, 10],
+      baris: [['Tanggal', 'Masuk', 'Pulang', 'NIS', 'Nama', 'Kelas', 'Status', 'Menit', 'Metode'], ...catatan.filter((c) => orang.has(c.nis))
         .sort((a, b) => a.tanggal.localeCompare(b.tanggal) || orang.get(a.nis).kelas.localeCompare(orang.get(b.nis).kelas) || orang.get(a.nis).nama.localeCompare(orang.get(b.nis).nama))
-        .map((c) => [c.tanggal, c.jam, c.nis, orang.get(c.nis).nama, orang.get(c.nis).kelas, c.status, c.metode])] },
+        .map((c) => [c.tanggal, c.jam, c.pulang, c.nis, orang.get(c.nis).nama, orang.get(c.nis).kelas, NAMA_STATUS[c.status] || c.status, c.menit, c.metode])] },
   ]);
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: namaBerkas });
   document.body.append(a);

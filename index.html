@@ -57,8 +57,47 @@ async function ambilLurus(judul, batas, pantau) {
   throw new Error('Waktu habis. Coba lagi.');
 }
 
-async function satuPresensi() {
-  const awal = await ambilLurus('Lihat lurus ke kamera');
+/* Jadwal dari server, disegarkan tiap 5 menit. Jam memakai waktu server, bukan jam perangkat. */
+let jadwal = null;
+const basi = () => Date.now() - jadwal.diambil > 300000;
+let posisi = null;
+let posisiDiambil = 0;
+async function segarkanPosisi() {
+  try {
+    posisi = await ambilLokasi();
+    posisiDiambil = Date.now();
+  } catch (e) {
+    /* GPS kadang gagal sesaat: posisi terakhir masih dipakai sampai 15 menit. */
+    if (!posisi || e.ditolak || Date.now() - posisiDiambil > 900000) { posisi = null; throw e; }
+  }
+}
+async function muatJadwal() {
+  if (posisi) await segarkanPosisi();
+  let info = await panggil('infoKelas', KODE, posisi);
+  if (info.perluLokasi) {
+    tampil('Memeriksa lokasi…', 'Izinkan akses lokasi bila diminta');
+    await segarkanPosisi();
+    info = await panggil('infoKelas', KODE, posisi);
+  }
+  if (info.lokasiGalat) throw Object.assign(new Error(info.lokasiGalat), { lokasi: true });
+  tampilSekolah(info);
+  jadwal = { ...info, diambil: Date.now() };
+}
+function jamServer() {
+  const m = Math.floor(((jadwal.detik + (Date.now() - jadwal.diambil) / 1000) % 86400) / 60);
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+function sesiSekarang() {
+  if (!jadwal.aktif) return '';
+  const j = jamServer();
+  if (j <= jadwal.batasMasuk) return 'masuk';
+  return j >= jadwal.jamPulang && j <= jadwal.batasPulang ? 'pulang' : '';
+}
+
+async function satuPresensi(sesi) {
+  const awal = await ambilLurus('Lihat lurus ke kamera', 0, (h) => {
+    if (sesiSekarang() !== sesi || (h.masalah && basi())) throw Object.assign(new Error('ulang'), { ulang: true });
+  });
 
   /* Tantangan acak agar foto cetak atau foto di layar HP sulit dipakai. */
   const kiri = Math.random() < 0.5;
@@ -85,27 +124,44 @@ async function satuPresensi() {
 
   const deskriptor = awal.deskriptor.map((x, i) => (x + akhir.deskriptor[i]) / 2);
   tampil('Memeriksa…', '', 'aksi');
-  const r = await panggil('presensi', KODE, deskriptor);
+  const r = await panggil('presensi', KODE, deskriptor, posisi);
   if (r.baru) bunyiBerhasil();
-  const status = { hadir: 'Hadir', terlambat: 'Terlambat', izin: 'Izin', sakit: 'Sakit', alpa: 'Alpa' }[r.status];
-  tampil(r.nama, `${r.kelas} · ${r.baru ? `${status}, pukul ${r.jam}` : `Sudah tercatat hari ini: ${status}`}`, 'sukses');
+  const ket = r.sesi === 'pulang' ? 'Pulang' : { hadir: 'Hadir', terlambat: r.menit ? `Hadir, terlambat ${r.menit} menit` : 'Hadir, terlambat', izin: 'Izin', sakit: 'Sakit', alpa: 'Alpa' }[r.status];
+  tampil(r.nama, `${r.kelas} · ${r.baru ? '' : 'Sudah tercatat: '}${ket}${r.jam ? `, pukul ${r.jam}` : ''}`, 'sukses');
 }
 
 async function jalan() {
   try {
-    const info = await panggil('infoKelas', KODE);
-    tampilSekolah(info);
-    $('#kelas').textContent = `Presensi Kelas ${info.kelas}`;
+    /* Kamera baru dibuka setelah perangkat dipastikan berada di area sekolah. */
+    for (;;) {
+      try { await muatJadwal(); break; } catch (e) {
+        if (!e.lokasi) throw e;
+        tampil('Presensi tidak bisa dibuka', e.message, 'gagal');
+        await jeda(10000);
+      }
+    }
+    $('#kelas').textContent = `Presensi Kelas ${jadwal.kelas}`;
     await Promise.all([Wajah.muat(), Wajah.kamera(video)]);
   } catch (e) { return tampil('Belum siap', e.message, 'gagal'); }
   for (;;) {
     try {
-      await satuPresensi();
+      if (basi()) await muatJadwal();
+      const sesi = sesiSekarang();
+      $('#kelas').textContent = `Presensi ${sesi === 'pulang' ? 'Pulang' : sesi ? 'Masuk' : ''} Kelas ${jadwal.kelas}`.replace('  ', ' ');
+      if (!sesi) {
+        if (!jadwal.aktif) tampil('Hari ini libur', 'Sampai jumpa di hari sekolah');
+        else tampil('Presensi sedang ditutup', jamServer() < jadwal.jamPulang ? `Presensi pulang dibuka pukul ${jadwal.jamPulang}` : 'Sampai jumpa');
+        await jeda(10000);
+        continue;
+      }
+      await satuPresensi(sesi);
       await jeda(3000);
     } catch (e) {
+      if (e.ulang) continue;
       if (e.kunci) return tampil('Perangkat tidak aktif', e.message, 'gagal');
+      if (e.lokasi) jadwal.diambil = 0;
       tampil(e.message, '', 'gagal');
-      await jeda(2500);
+      await jeda(e.lokasi ? 10000 : 2500);
     }
   }
 }

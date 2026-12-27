@@ -14,21 +14,21 @@ function buatSvg(tag, atribut, isi = '') {
 /* Hadir dan terlambat sama-sama dihitung masuk sekolah. */
 function hitungLaporan({ tanggal, kelas }) {
   const murid = kelas.flatMap((k) => k.murid);
-  const masuk = (m) => m.jumlah[0] + m.jumlah[1];
+  const masuk = (m) => m.jumlah[0];
   const rata = (daftar) => persen(daftar.reduce((n, m) => n + masuk(m), 0), daftar.length * tanggal.length);
   return {
     murid, rata, masuk,
     total: JUDUL_STATUS.map((_, i) => murid.reduce((n, m) => n + m.jumlah[i], 0)),
     harian: tanggal.map((t, i) => {
       const n = murid.filter((m) => m.status[i] === 'hadir' || m.status[i] === 'terlambat').length;
-      return { tanggal: t, n, dari: murid.length, nilai: persen(n, murid.length) };
+      return { tanggal: t, n, dari: murid.length, nilai: persen(n, murid.length), telat: murid.filter((m) => m.status[i] === 'terlambat').length, menit: murid.reduce((j, m) => j + m.menitHarian[i], 0) };
     }),
   };
 }
 
 function gambarRingkasan(wadah, l) {
   const kotak = (judul, nilai, utama) => { const d = buatEl('div', '', utama ? 'angka utama-angka' : 'angka'); d.append(buatEl('span', judul), buatEl('strong', nilai)); return d; };
-  wadah.replaceChildren(kotak('Rata-rata kehadiran', teksPersen(l.rata(l.murid)), true), ...JUDUL_STATUS.map((j, i) => kotak(j, l.total[i].toLocaleString('id-ID'))));
+  wadah.replaceChildren(kotak('Rata-rata kehadiran', teksPersen(l.rata(l.murid)), true), ...JUDUL_STATUS.map((j, i) => kotak({ Terlambat: 'Terlambat (kali)', Menit: 'Menit terlambat' }[j] || j, l.total[i].toLocaleString('id-ID'))));
 }
 
 function gambarGaris(wadah, harian) {
@@ -64,13 +64,41 @@ function gambarGaris(wadah, harian) {
   wadah.replaceChildren(svg, tip);
 }
 
-function gambarBatang(wadah, data) {
+/* Kolom menit terlambat per hari. Sumbunya sendiri, tidak digabung dengan persentase. */
+function gambarKolom(wadah, harian) {
+  const L = Math.max(280, wadah.clientWidth), T = 200, kiri = 44, kanan = 12, atas = 14, bawah = 28;
+  const maks = Math.max(...harian.map((h) => h.menit)), pangkat = 10 ** Math.floor(Math.log10(maks / 2 || 1));
+  const satuan = [1, 2, 2.5, 5, 10].map((x) => Math.ceil(x * pangkat)).find((x) => x * 2 >= maks), puncak = satuan * 2;
+  const lebar = (L - kiri - kanan) / harian.length, tebal = Math.min(24, Math.max(2, lebar - 2));
+  const y = (v) => atas + (1 - v / puncak) * (T - atas - bawah), x = (i) => kiri + lebar * (i + 0.5);
+  const svg = buatSvg('svg', { width: L, height: T, role: 'img', 'aria-label': `Total menit terlambat per hari, tertinggi ${maks} menit. Rinciannya ada di file Excel.` });
+  for (const v of [0, satuan, puncak]) svg.append(buatSvg('line', { x1: kiri, x2: L - kanan, y1: y(v), y2: y(v), class: 'kisi' }), buatSvg('text', { x: kiri - 8, y: y(v) + 4, 'text-anchor': 'end' }, v.toLocaleString('id-ID')));
+  const langkah = Math.max(1, Math.ceil(64 / lebar)), tip = buatEl('div', '', 'tip');
+  tip.hidden = true;
+  harian.forEach((h, i) => {
+    if (i % langkah === 0) svg.append(buatSvg('text', { x: x(i), y: T - 8, 'text-anchor': 'middle' }, tanggalPendek(h.tanggal)));
+    const a = x(i) - tebal / 2, r = Math.min(4, tebal / 2, y(0) - y(h.menit));
+    if (h.menit) svg.append(buatSvg('path', { class: 'kolom', d: `M${a},${y(0)}V${y(h.menit) + r}q0,${-r} ${r},${-r}h${tebal - 2 * r}q${r},0 ${r},${r}V${y(0)}z` }));
+    const sasaran = buatSvg('rect', { x: kiri + lebar * i, y: atas, width: lebar, height: T - atas - bawah, fill: 'transparent' });
+    sasaran.addEventListener('pointerenter', () => {
+      tip.replaceChildren(buatEl('strong', `${h.menit.toLocaleString('id-ID')} menit`), buatEl('span', `${tanggalPanjang(h.tanggal)}: ${h.telat} murid terlambat`));
+      tip.hidden = false;
+      tip.style.left = `${Math.min(Math.max(x(i) - tip.offsetWidth / 2, 0), L - tip.offsetWidth)}px`;
+    });
+    svg.append(sasaran);
+  });
+  svg.addEventListener('pointerleave', () => { tip.hidden = true; });
+  wadah.replaceChildren(svg, tip);
+}
+
+function gambarBatang(wadah, data, maks = 100, teks = teksPersen) {
   wadah.replaceChildren(...data.map((d) => {
-    const b = buatEl('div', '', 'batang'), jalur = buatEl('div', '', 'jalur'), isi = buatEl('div', '', 'isi');
-    isi.style.width = `${d.nilai}%`;
+    const b = buatEl(d.klik ? 'button' : 'div', '', 'batang'), jalur = buatEl('div', '', 'jalur'), isi = buatEl('div', '', 'isi');
+    if (d.klik) b.onclick = d.klik;
+    isi.style.width = `${(d.nilai / maks) * 100}%`;
     b.title = d.rinci;
     jalur.append(isi);
-    b.append(buatEl('span', d.nama), jalur, buatEl('span', teksPersen(d.nilai), 'nilai'));
+    b.append(buatEl('span', d.nama), jalur, buatEl('span', teks(d.nilai), 'nilai'));
     return b;
   }));
 }
@@ -78,19 +106,31 @@ function gambarBatang(wadah, data) {
 function gambarLaporan(rekap, kelasDipilih) {
   const l = hitungLaporan(rekap), hari = rekap.tanggal.length;
   gambarRingkasan($('#angka-angka'), l);
-  $('#catatan-laporan').textContent = `${l.murid.length} murid, ${hari} hari sekolah tercatat. Kehadiran = hadir + terlambat; hari tanpa catatan (Kosong) dihitung tidak hadir.`;
+  $('#catatan-laporan').textContent = `${l.murid.length} murid, ${hari} hari sekolah tercatat. Murid terlambat tetap dihitung hadir; hari tanpa catatan (Kosong) dihitung tidak hadir.`;
   gambarGaris($('#grafik-harian'), l.harian);
+  const menit = (m) => m.jumlah[6], adaTelat = l.total[6] > 0;
+  $('#kosong-telat').hidden = adaTelat;
+  $('#grafik-telat').hidden = $('#bagian-batang-telat').hidden = !adaTelat;
+  if (adaTelat) {
+    const data = kelasDipilih
+      ? l.murid.filter(menit).sort((a, b) => menit(b) - menit(a) || a.nama.localeCompare(b.nama)).slice(0, 10)
+        .map((m) => ({ nama: m.nama, nilai: menit(m), rinci: `${m.nama}: ${m.jumlah[5]} kali terlambat`, klik: () => bukaDetail(m) }))
+      : rekap.kelas.map((k) => ({ nama: k.nama, nilai: k.murid.reduce((n, m) => n + menit(m), 0), rinci: `Kelas ${k.nama}: ${k.murid.reduce((n, m) => n + m.jumlah[5], 0)} kali terlambat` }));
+    $('#judul-batang-telat').textContent = kelasDipilih ? 'Murid dengan menit terlambat terbanyak' : 'Total menit terlambat per kelas';
+    gambarKolom($('#grafik-telat'), l.harian);
+    gambarBatang($('#grafik-batang-telat'), data, Math.max(...data.map((d) => d.nilai)), (n) => `${n.toLocaleString('id-ID')} mnt`);
+  }
   if (kelasDipilih) {
     $('#judul-batang').textContent = 'Murid dengan kehadiran terendah';
     gambarBatang($('#grafik-batang'), [...l.murid].sort((a, b) => l.masuk(a) - l.masuk(b) || a.nama.localeCompare(b.nama)).slice(0, 10)
-      .map((m) => ({ nama: m.nama, nilai: persen(l.masuk(m), hari), rinci: `${m.nama}: masuk ${l.masuk(m)} dari ${hari} hari` })));
+      .map((m) => ({ nama: m.nama, nilai: persen(l.masuk(m), hari), rinci: `${m.nama}: masuk ${l.masuk(m)} dari ${hari} hari`, klik: () => bukaDetail(m) })));
   } else {
     $('#judul-batang').textContent = 'Kehadiran per kelas';
     gambarBatang($('#grafik-batang'), rekap.kelas.map((k) => ({ nama: k.nama, nilai: l.rata(k.murid), rinci: `Kelas ${k.nama}: ${k.murid.length} murid` })));
   }
   $('#isi-laporan').replaceChildren(...l.murid.map((m) => {
     const tr = buatEl('tr');
-    tr.append(...[m.nama, m.kelas, ...m.jumlah, teksPersen(persen(l.masuk(m), hari))].map((x, i) => buatEl('td', x, i > 1 ? 'kanan' : '')));
+    tr.append(...[tombolNama(m), m.kelas, ...m.jumlah, teksPersen(persen(l.masuk(m), hari))].map((x, i) => { const td = buatEl('td', '', i > 1 ? 'kanan' : ''); td.append(x); return td; }));
     return tr;
   }));
 }

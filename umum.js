@@ -11,8 +11,20 @@ async function panggil(fungsi, ...arg) {
     const jawab = await fetch(URL_SERVER, { method: 'POST', credentials: 'omit', body: JSON.stringify({ fungsi, arg }) });
     r = await jawab.json();
   } catch { throw new Error('Server tidak merespons. Periksa internet dan URL di config.js.'); }
-  if (r.galat) throw Object.assign(new Error(r.galat), { kunci: r.kunci });
+  if (r.galat) throw Object.assign(new Error(r.galat), { kunci: r.kunci, lokasi: r.lokasi });
   return r;
+}
+
+/* Posisi perangkat: { lat, lng, akurasi } dalam derajat dan meter. */
+function ambilLokasi() {
+  const pesan = { 1: 'Izin lokasi ditolak. Klik ikon di kiri alamat web, izinkan Lokasi, lalu muat ulang.', 2: 'Lokasi tidak tersedia. Nyalakan GPS/Lokasi dan Wi-Fi perangkat.', 3: 'Lokasi terlalu lama dibaca. Nyalakan GPS dan Wi-Fi, lalu dekati jendela.' };
+  return new Promise((ok, gagal) => {
+    if (!navigator.geolocation) return gagal(Object.assign(new Error('Browser ini tidak mendukung lokasi.'), { lokasi: true }));
+    navigator.geolocation.getCurrentPosition(
+      ({ coords: c }) => ok({ lat: c.latitude, lng: c.longitude, akurasi: c.accuracy }),
+      (e) => gagal(Object.assign(new Error(pesan[e.code] || 'Lokasi tidak terbaca.'), { lokasi: true, ditolak: e.code === 1 })),
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 });
+  });
 }
 
 const GALAT_KAMERA = {

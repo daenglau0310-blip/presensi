@@ -18,23 +18,33 @@
 <label data-tab="laporan">Periode<select id="periode"><option value="hari">Hari ini</option><option value="pekan">7 hari terakhir</option><option value="bulan" selected>Bulan ini</option><option value="semester">Semester ini</option><option value="pilih">Pilih tanggal</option></select></label>
 <label data-tab="laporan">Dari<input type="date" id="dari"></label><label data-tab="laporan">Sampai<input type="date" id="sampai"></label></div></div>
 <section id="rekap"><div class="panel">
-<p id="ringkas" class="ringkas"></p><div class="gulir"><table><thead><tr><th>Nama</th><th>Kelas</th><th>Jam</th><th>Status</th><th>Metode</th></tr></thead><tbody id="isi-rekap"></tbody></table></div></div></section>
+<p id="ringkas" class="ringkas"></p><div class="gulir"><table><thead><tr><th>Nama</th><th>Kelas</th><th>Masuk</th><th>Pulang</th><th>Terlambat</th><th>Status</th><th>Metode</th></tr></thead><tbody id="isi-rekap"></tbody></table></div></div></section>
 <section id="laporan" hidden><div class="baris aksi-laporan"><button id="tombol-cetak" class="utama" disabled>Cetak / PDF</button><button id="tombol-excel" disabled>Unduh Excel</button><span id="pesan-laporan" role="status"></span></div>
 <div id="isi-hasil" hidden><div class="panel"><div id="angka-angka" class="angka-angka"></div><p id="catatan-laporan" class="redup"></p></div>
 <div class="panel"><h2>Kehadiran per hari</h2><div id="grafik-harian" class="grafik"></div></div>
 <div class="panel"><h2 id="judul-batang"></h2><div id="grafik-batang"></div></div>
-<div class="panel gulir"><h2>Rekap per murid</h2><table><thead><tr><th>Nama</th><th>Kelas</th><th class="kanan">Hadir</th><th class="kanan">Terlambat</th><th class="kanan">Izin</th><th class="kanan">Sakit</th><th class="kanan">Alpa</th><th class="kanan">Kosong</th><th class="kanan">Kehadiran</th></tr></thead><tbody id="isi-laporan"></tbody></table></div></div></section>
+<div class="panel"><h2>Menit terlambat per hari</h2><p id="kosong-telat" class="redup" hidden>Tidak ada keterlambatan pada periode ini.</p><div id="grafik-telat" class="grafik"></div></div>
+<div class="panel" id="bagian-batang-telat"><h2 id="judul-batang-telat"></h2><div id="grafik-batang-telat"></div></div>
+<div class="panel gulir"><h2>Rekap per murid</h2><table><thead><tr><th>Nama</th><th>Kelas</th><th class="kanan">Hadir</th><th class="kanan">Izin</th><th class="kanan">Sakit</th><th class="kanan">Alpa</th><th class="kanan">Kosong</th><th class="kanan">Terlambat</th><th class="kanan">Menit</th><th class="kanan">Kehadiran</th></tr></thead><tbody id="isi-laporan"></tbody></table></div></div></section>
 <section id="murid" hidden><div class="panel gulir"><table><thead><tr><th>NIS</th><th>Nama</th><th>Kelas</th><th>Wajah</th><th></th></tr></thead><tbody id="isi-murid"></tbody></table></div></section>
 <section id="pengaturan" hidden><form id="form-sekolah" class="panel"><h2>Identitas sekolah</h2>
 <div class="baris"><label>Nama sekolah<input id="nama-sekolah" maxlength="100"></label><label>Logo (PNG, JPG, atau SVG)<input id="berkas-logo" type="file" accept="image/*"></label></div>
 <p class="identitas ringkas"><img id="contoh-logo" alt="Logo yang akan disimpan" hidden><button type="button" id="hapus-logo" hidden>Hapus logo</button></p>
 <h2>Penandatangan hasil cetak</h2><div class="baris"><label>Kepala sekolah<input id="kepala" maxlength="100"></label><label>NIP kepala sekolah<input id="nip-kepala" maxlength="100"></label><label>Kota (untuk tanggal surat)<input id="kota" maxlength="100"></label></div>
 <div class="gulir ringkas"><table><thead><tr><th>Kelas</th><th>Nama wali kelas</th><th>NIP wali kelas</th></tr></thead><tbody id="isi-wali"></tbody></table></div>
+<h2>Jadwal presensi</h2><p class="redup">Lewat jam masuk dihitung terlambat. Setelah batas masuk, murid tanpa catatan otomatis alpa. Hilangkan centang untuk hari libur.</p>
+<div class="baris"><label>Kelas<select id="kelas-jadwal"></select></label><button type="button" id="samakan-hari">Samakan semua hari dengan Senin</button><button type="button" id="samakan">Salin ke semua kelas</button></div>
+<div class="gulir ringkas"><table><thead><tr><th>Hari</th><th>Sekolah</th><th>Jam masuk</th><th>Batas masuk</th><th>Jam pulang</th><th>Batas pulang</th></tr></thead><tbody id="isi-jadwal"></tbody></table></div>
+<h2>Lokasi presensi</h2><label class="setuju"><input type="checkbox" id="lokasi-aktif"><span>Batasi presensi hanya di sekitar titik ini. Halaman guru tetap bisa dibuka dari mana saja.</span></label>
+<div class="baris"><label>Koordinat (lintang, bujur)<input id="koordinat" placeholder="-6.200000, 106.816666" maxlength="60" size="26"></label><label>Radius (meter)<input type="number" id="radius" min="20" max="5000" value="150"></label><button type="button" id="lokasi-ini">Pakai lokasi perangkat ini</button></div>
+<p class="ringkas"><span id="info-lokasi" role="status"></span> <a id="lihat-peta" target="_blank" rel="noopener noreferrer" hidden>Lihat di Google Maps</a></p>
 <button class="utama">Simpan</button> <span id="hasil-sekolah" role="status"></span></form></section></main>
 <dialog id="daftar"><h2 id="daftar-nama"></h2><div class="bingkai"><video id="video" playsinline muted></video></div>
 <p id="petunjuk" role="status">Menyiapkan kamera…</p>
 <label class="setuju"><input type="checkbox" id="setuju"><span>Orang tua/wali sudah menyetujui penggunaan data wajah untuk presensi.</span></label>
 <div class="baris"><button id="rekam" class="utama" disabled>Rekam wajah</button><button id="batal">Batal</button></div></dialog>
+<dialog id="detail" class="lebar"><h2 id="detail-nama"></h2><div class="baris"><label>Dari<input type="date" id="detail-dari"></label><label>Sampai<input type="date" id="detail-sampai"></label><button id="detail-tutup">Tutup</button></div>
+<p id="detail-ringkas" class="ringkas" role="status"></p><div class="gulir"><table><thead><tr><th>Tanggal</th><th>Masuk</th><th>Pulang</th><th>Status</th><th class="kanan">Menit terlambat</th><th>Metode</th></tr></thead><tbody id="isi-detail"></tbody></table></div></dialog>
 <div id="cetak"></div>
 <script>
 const video = $('#video');
@@ -60,6 +70,7 @@ function barisTabel(...isi) {
 function kembaliMasuk(pesan) {
   token = null;
   if (dialog.open) dialog.close();
+  if ($('#detail').open) $('#detail').close();
   $('#guru').hidden = true;
   $('#login').hidden = false;
   $('#login-galat').textContent = pesan;
@@ -70,6 +81,42 @@ async function coba(fn) {
     if (e.kunci) kembaliMasuk(e.message); else $('#galat').textContent = e.message;
   }
 }
+
+/* Riwayat harian satu murid. */
+let muridDetail = null;
+const tombolNama = (m) => tombol(m.nama, () => bukaDetail(m), 'tautan');
+function bukaDetail(m) {
+  muridDetail = m;
+  $('#detail-nama').textContent = `${m.nama} · ${m.kelas}`;
+  $('#detail-dari').value = $('#dari').value;
+  $('#detail-sampai').value = $('#sampai').value;
+  $('#detail').showModal();
+  muatDetail();
+}
+async function muatDetail() {
+  const [m, dari, sampai] = [muridDetail, $('#detail-dari').value, $('#detail-sampai').value];
+  const masihSama = () => muridDetail === m && $('#detail').open && dari === $('#detail-dari').value && sampai === $('#detail-sampai').value;
+  $('#isi-detail').replaceChildren();
+  $('#detail-ringkas').textContent = 'Memuat…';
+  try {
+    const { catatan } = await panggil('rekapRentang', token, dari, sampai, m.nis);
+    if (!masihSama()) return;
+    const [r] = susunRekap([m], catatan).kelas[0].murid;
+    $('#detail-ringkas').textContent = catatan.length
+      ? `Hadir ${r.jumlah[0]} · Izin ${r.jumlah[1]} · Sakit ${r.jumlah[2]} · Alpa ${r.jumlah[3]} · Terlambat ${r.jumlah[5]} kali, ${r.jumlah[6]} menit`
+      : 'Belum ada catatan pada tanggal itu.';
+    $('#isi-detail').replaceChildren(...catatan.sort((a, b) => b.tanggal.localeCompare(a.tanggal)).map((c) => {
+      const tr = barisTabel(new Date(`${c.tanggal}T00:00:00Z`).toLocaleDateString('id-ID', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
+        c.jam || '–', c.pulang || '–', NAMA_STATUS[c.status] || c.status, String(c.menit || '–'), c.metode);
+      tr.children[4].className = 'kanan';
+      return tr;
+    }));
+  } catch (e) {
+    if (e.kunci) kembaliMasuk(e.message); else if (masihSama()) $('#detail-ringkas').textContent = e.message;
+  }
+}
+$('#detail-dari').onchange = $('#detail-sampai').onchange = muatDetail;
+$('#detail-tutup').onclick = () => $('#detail').close();
 
 async function muatRekap() {
   $('#ringkas').textContent = 'Memuat…';
@@ -87,18 +134,18 @@ function gambarRekap() {
   const data = dataRekap.filter((r) => !k || r.kelas === k);
   const n = (s) => data.filter((r) => (r.status || '') === s).length;
   $('#ringkas').textContent = data.length
-    ? `Hadir ${n('hadir')} · Terlambat ${n('terlambat')} · Izin ${n('izin')} · Sakit ${n('sakit')} · Alpa ${n('alpa')} · Belum tercatat ${n('')}`
+    ? `Hadir ${n('hadir') + n('terlambat')} (${n('terlambat')} terlambat) · Izin ${n('izin')} · Sakit ${n('sakit')} · Alpa ${n('alpa')} · Belum tercatat ${n('')}`
     : 'Belum ada murid. Isi lembar Murid di Google Sheets.';
   $('#isi-rekap').replaceChildren(...data.map((r) => {
     const s = el('select');
     s.setAttribute('aria-label', `Status ${r.nama}`);
-    s.append(new Option('Belum tercatat', ''), ...['hadir', 'terlambat', 'izin', 'sakit', 'alpa'].map((x) => new Option(x[0].toUpperCase() + x.slice(1), x)));
+    s.append(new Option('Belum tercatat', ''), ...Object.entries(NAMA_STATUS).map(([nilai, teks]) => new Option(teks, nilai)));
     s.value = r.status || '';
     s.onchange = () => coba(async () => {
       s.disabled = true;
       try { await panggil('ubahStatus', token, r.nis, $('#tanggal').value, s.value); } finally { await muatRekap(); }
     });
-    return barisTabel(r.nama, r.kelas, r.jam, s, r.metode);
+    return barisTabel(tombolNama(r), r.kelas, r.jam, r.pulang, r.menit ? `${r.menit} menit` : '', s, r.metode);
   }));
 }
 
@@ -109,7 +156,7 @@ function gambarMurid() {
     aksi.append(tombol(m.wajah ? 'Rekam ulang' : 'Daftarkan wajah', () => bukaDaftar(m)));
     if (m.wajah) aksi.append(tombol('Hapus wajah', () => confirm(`Hapus data wajah ${m.nama}? Riwayat presensi tetap ada.`)
       && coba(async () => { await panggil('hapusWajah', token, m.nis); await muatRekap(); })));
-    return barisTabel(m.nis, m.nama, m.kelas, m.wajah ? 'Terdaftar' : 'Belum', aksi);
+    return barisTabel(m.nis, tombolNama(m), m.kelas, m.wajah ? 'Terdaftar' : 'Belum', aksi);
   }));
 }
 
@@ -241,6 +288,12 @@ function isiTtd(data) {
   $('#kepala').value = ttd.kepala;
   $('#nip-kepala').value = ttd.nipKepala;
   $('#kota').value = ttd.kota;
+  const l = ttd.lokasi || {};
+  $('#lokasi-aktif').checked = Boolean(l.aktif);
+  $('#koordinat').value = l.lat != null && l.lng != null ? `${l.lat}, ${l.lng}` : '';
+  $('#radius').value = l.radius || 150;
+  $('#info-lokasi').textContent = '';
+  segarkanPeta();
   gambarWali();
 }
 function gambarWali() {
@@ -252,10 +305,76 @@ function gambarWali() {
     tr.dataset.kelas = k;
     return tr;
   }));
+  jadwalKelas = Object.fromEntries(kelas.map((k) => {
+    const h = ttd.wali.find((x) => x.kelas === k)?.hari;
+    return [k, HARI.map((_, i) => ({ ...(h?.[i] || { aktif: i !== 0, ...Object.fromEntries(JADWAL.map(([kunci, , bawaan]) => [kunci, bawaan])) }) }))];
+  }));
+  const lama = $('#kelas-jadwal').value;
+  $('#kelas-jadwal').replaceChildren(...kelas.map((k) => new Option(k, k)));
+  if (kelas.includes(lama)) $('#kelas-jadwal').value = lama;
+  gambarJadwal();
 }
+const JADWAL = [['jamMasuk', 'Jam masuk', '07:00'], ['batasMasuk', 'Batas masuk', '09:00'], ['jamPulang', 'Jam pulang', '13:00'], ['batasPulang', 'Batas pulang', '17:00']];
+const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+/* Isian semua kelas disimpan di sini; tabel hanya menampilkan satu kelas. */
+let jadwalKelas = {};
+function gambarJadwal() {
+  const hari = jadwalKelas[$('#kelas-jadwal').value] || [];
+  $('#isi-jadwal').replaceChildren(...(hari.length ? [1, 2, 3, 4, 5, 6, 0] : []).map((i) => {
+    const h = hari[i];
+    const aktif = Object.assign(el('input'), { type: 'checkbox', checked: h.aktif });
+    aktif.setAttribute('aria-label', `${HARI[i]} hari sekolah`);
+    const jam = JADWAL.map(([kunci, label]) => {
+      const x = Object.assign(el('input'), { type: 'time', value: h[kunci], disabled: !h.aktif });
+      x.setAttribute('aria-label', `${label} ${HARI[i]}`);
+      x.onchange = () => { h[kunci] = x.value; };
+      return x;
+    });
+    aktif.onchange = () => { h.aktif = aktif.checked; jam.forEach((x) => { x.disabled = !h.aktif; }); };
+    return barisTabel(HARI[i], aktif, ...jam);
+  }));
+}
+$('#kelas-jadwal').onchange = gambarJadwal;
+$('#samakan-hari').onclick = () => {
+  const hari = jadwalKelas[$('#kelas-jadwal').value];
+  if (!hari) return;
+  /* Hari libur tetap libur; hanya jamnya yang disamakan. */
+  hari.forEach((h, i) => { hari[i] = { ...hari[1], aktif: h.aktif }; });
+  gambarJadwal();
+  $('#hasil-sekolah').textContent = 'Jam semua hari disamakan dengan Senin. Klik Simpan.';
+};
+$('#samakan').onclick = () => {
+  const k = $('#kelas-jadwal').value;
+  for (const x of Object.keys(jadwalKelas)) if (x !== k) jadwalKelas[x] = jadwalKelas[k].map((h) => ({ ...h }));
+  $('#hasil-sekolah').textContent = `Jadwal ${k} disalin ke semua kelas. Klik Simpan.`;
+};
+function bacaKoordinat() {
+  const m = /^\s*\(?\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*\)?\s*$/.exec($('#koordinat').value);
+  return m ? { lat: Number(m[1]), lng: Number(m[2]) } : { lat: null, lng: null };
+}
+function segarkanPeta() {
+  const { lat, lng } = bacaKoordinat();
+  $('#lihat-peta').hidden = lat === null;
+  $('#lihat-peta').href = `https://www.google.com/maps?q=${lat},${lng}`;
+}
+$('#koordinat').oninput = segarkanPeta;
+$('#lokasi-ini').onclick = async () => {
+  $('#info-lokasi').textContent = 'Membaca lokasi…';
+  try {
+    const p = await ambilLokasi();
+    $('#koordinat').value = `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`;
+    $('#lokasi-aktif').checked = true;
+    $('#info-lokasi').textContent = `Akurasi ±${Math.round(p.akurasi)} m.${p.akurasi > 50 ? ' Kurang akurat, periksa titiknya di peta.' : ''} Klik Simpan.`;
+    segarkanPeta();
+  } catch (e) { $('#info-lokasi').textContent = e.message; }
+};
 const bacaTtd = () => ({
+  lokasi: { aktif: $('#lokasi-aktif').checked, ...bacaKoordinat(), radius: Number($('#radius').value) || null },
   kepala: $('#kepala').value, nipKepala: $('#nip-kepala').value, kota: $('#kota').value,
-  wali: [...$('#isi-wali').children].map((tr) => { const [nama, nip] = tr.querySelectorAll('input'); return { kelas: tr.dataset.kelas, nama: nama.value, nip: nip.value }; }),
+  wali: [...$('#isi-wali').children].map((tr) => {
+    const [nama, nip] = tr.querySelectorAll('input');
+    return { kelas: tr.dataset.kelas, nama: nama.value, nip: nip.value, hari: jadwalKelas[tr.dataset.kelas] };
+  }),
 });
 let logo = '';
 function pakaiLogo(data) {
@@ -298,7 +417,7 @@ $('#form-sekolah').onsubmit = (e) => {
       const r = await panggil('simpanSekolah', token, $('#nama-sekolah').value, logo, bacaTtd());
       tampilSekolah(r);
       isiTtd(r.ttd);
-      $('#hasil-sekolah').textContent = 'Tersimpan. Muat ulang perangkat kelas untuk melihatnya.';
+      $('#hasil-sekolah').textContent = 'Tersimpan. Perangkat kelas menyesuaikan dalam 5 menit.';
     } catch (g) { $('#hasil-sekolah').textContent = ''; throw g; }
   });
 };
