@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>Guru - Presensi Wajah</title><link rel="icon" href="data:,"><link rel="stylesheet" href="gaya.css">
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js" integrity="sha384-M5nePoB6/w/a9JhtegEibSLGiJy/+QMZZMfvcxjWVCQW/HPwrQ7i21V/Px/8AyVA" crossorigin="anonymous"></script>
+<script src="config.js"></script><script src="umum.js"></script>
+</head><body>
+<form id="login" class="login"><h1>Masuk sebagai guru</h1><label for="password">Password guru</label>
+<input id="password" type="password" autocomplete="current-password" required><button class="utama">Masuk</button><p id="login-galat" class="galat" role="alert"></p></form>
+<main id="guru" class="guru" hidden>
+<header><div class="identitas"><img id="logo" alt="" hidden><div><p id="sekolah" hidden></p><h1>Presensi Murid</h1></div></div><div role="tablist"><button class="tab" role="tab" id="tab-rekap" aria-selected="true">Rekap</button>
+<button class="tab" role="tab" id="tab-murid" aria-selected="false">Data wajah</button>
+<button class="tab" role="tab" id="tab-pengaturan" aria-selected="false">Sekolah</button></div><button id="keluar">Keluar</button></header>
+<p id="galat" class="galat" role="alert"></p>
+<div class="panel" id="saring"><div class="baris"><label>Tanggal<input type="date" id="tanggal"></label>
+<label>Kelas<select id="kelas"><option value="">Semua kelas</option></select></label></div></div>
+<section id="rekap"><div class="panel">
+<p id="ringkas" class="ringkas"></p><div class="gulir"><table><thead><tr><th>Nama</th><th>Kelas</th><th>Jam</th><th>Status</th><th>Metode</th></tr></thead><tbody id="isi-rekap"></tbody></table></div></div></section>
+<section id="murid" hidden><div class="panel gulir"><table><thead><tr><th>NIS</th><th>Nama</th><th>Kelas</th><th>Wajah</th><th></th></tr></thead><tbody id="isi-murid"></tbody></table></div></section>
+<section id="pengaturan" hidden><form id="form-sekolah" class="panel"><h2>Nama dan logo sekolah</h2>
+<div class="baris"><label>Nama sekolah<input id="nama-sekolah" maxlength="100"></label><label>Logo (PNG, JPG, atau SVG)<input id="berkas-logo" type="file" accept="image/*"></label></div>
+<p class="identitas ringkas"><img id="contoh-logo" alt="Logo yang akan disimpan" hidden><button type="button" id="hapus-logo" hidden>Hapus logo</button></p>
+<button class="utama">Simpan</button> <span id="hasil-sekolah" role="status"></span></form></section></main>
+<dialog id="daftar"><h2 id="daftar-nama"></h2><div class="bingkai"><video id="video" playsinline muted></video></div>
+<p id="petunjuk" role="status">Menyiapkan kamera…</p>
+<label class="setuju"><input type="checkbox" id="setuju"><span>Orang tua/wali sudah menyetujui penggunaan data wajah untuk presensi.</span></label>
+<div class="baris"><button id="rekam" class="utama" disabled>Rekam wajah</button><button id="batal">Batal</button></div></dialog>
+<script>
+const video = $('#video');
+const dialog = $('#daftar');
+let token = null;
+let dataRekap = [];
+let muridAktif = null;
+let modelSiap = false;
+
+const el = (tag, isi = '') => Object.assign(document.createElement(tag), { textContent: isi });
+function tombol(teks, aksi, kelas = '') {
+  const b = el('button', teks);
+  b.className = kelas;
+  b.onclick = aksi;
+  return b;
+}
+function barisTabel(...isi) {
+  const tr = el('tr');
+  for (const x of isi) { const td = el('td'); td.append(x ?? '–'); tr.append(td); }
+  return tr;
+}
+function kembaliMasuk(pesan) {
+  token = null;
+  if (dialog.open) dialog.close();
+  $('#guru').hidden = true;
+  $('#login').hidden = false;
+  $('#login-galat').textContent = pesan;
+}
+async function coba(fn) {
+  $('#galat').textContent = '';
+  try { return await fn(); } catch (e) {
+    if (e.kunci) kembaliMasuk(e.message); else $('#galat').textContent = e.message;
+  }
+}
+
+async function muatRekap() {
+  $('#ringkas').textContent = 'Memuat…';
+  dataRekap = (await panggil('daftarHari', token, $('#tanggal').value)).murid;
+  const pilih = $('#kelas');
+  const lama = pilih.value;
+  const daftar = [...new Set(dataRekap.map((r) => r.kelas))];
+  pilih.replaceChildren(new Option('Semua kelas', ''), ...daftar.map((k) => new Option(k, k)));
+  pilih.value = daftar.includes(lama) ? lama : '';
+  gambarRekap();
+  gambarMurid();
+}
+function gambarRekap() {
+  const k = $('#kelas').value;
+  const data = dataRekap.filter((r) => !k || r.kelas === k);
+  const n = (s) => data.filter((r) => (r.status || '') === s).length;
+  $('#ringkas').textContent = data.length
+    ? `Hadir ${n('hadir')} · Terlambat ${n('terlambat')} · Izin ${n('izin')} · Sakit ${n('sakit')} · Alpa ${n('alpa')} · Belum tercatat ${n('')}`
+    : 'Belum ada murid. Isi lembar Murid di Google Sheets.';
+  $('#isi-rekap').replaceChildren(...data.map((r) => {
+    const s = el('select');
+    s.setAttribute('aria-label', `Status ${r.nama}`);
+    s.append(new Option('Belum tercatat', ''), ...['hadir', 'terlambat', 'izin', 'sakit', 'alpa'].map((x) => new Option(x[0].toUpperCase() + x.slice(1), x)));
+    s.value = r.status || '';
+    s.onchange = () => coba(async () => {
+      s.disabled = true;
+      try { await panggil('ubahStatus', token, r.nis, $('#tanggal').value, s.value); } finally { await muatRekap(); }
+    });
+    return barisTabel(r.nama, r.kelas, r.jam, s, r.metode);
+  }));
+}
+
+function gambarMurid() {
+  const k = $('#kelas').value;
+  $('#isi-murid').replaceChildren(...dataRekap.filter((m) => !k || m.kelas === k).map((m) => {
+    const aksi = el('span');
+    aksi.append(tombol(m.wajah ? 'Rekam ulang' : 'Daftarkan wajah', () => bukaDaftar(m)));
+    if (m.wajah) aksi.append(tombol('Hapus wajah', () => confirm(`Hapus data wajah ${m.nama}? Riwayat presensi tetap ada.`)
+      && coba(async () => { await panggil('hapusWajah', token, m.nis); await muatRekap(); })));
+    return barisTabel(m.nis, m.nama, m.kelas, m.wajah ? 'Terdaftar' : 'Belum', aksi);
+  }));
+}
+
+const segarkanRekam = () => { $('#rekam').disabled = !(modelSiap && video.srcObject && $('#setuju').checked); };
+
+async function bukaDaftar(m) {
+  muridAktif = m;
+  $('#daftar-nama').textContent = `Daftarkan wajah ${m.nama}`;
+  $('#petunjuk').textContent = 'Menyiapkan kamera…';
+  $('#setuju').checked = false;
+  segarkanRekam();
+  dialog.showModal();
+  try {
+    await Promise.all([modelSiap ? null : Wajah.muat().then(() => { modelSiap = true; }), Wajah.kamera(video)]);
+    if (!dialog.open) return Wajah.mati(video);
+    $('#petunjuk').textContent = 'Lepas masker, cari tempat terang, dan lihat lurus ke kamera.';
+  } catch (e) { $('#petunjuk').textContent = e.message; }
+  segarkanRekam();
+}
+
+async function rekam() {
+  const m = muridAktif;
+  $('#rekam').disabled = true;
+  const sampel = [];
+  try {
+    const mulai = Date.now();
+    while (sampel.length < 3) {
+      if (!dialog.open || muridAktif !== m) return;
+      if (Date.now() - mulai > 20000) throw new Error('Wajah belum terbaca jelas. Coba di tempat lebih terang.');
+      const h = await Wajah.baca(video, true);
+      if (h.masalah) $('#petunjuk').textContent = Wajah.pesan[h.masalah];
+      else if (!Wajah.lurus(h.arah)) $('#petunjuk').textContent = 'Lihat lurus ke kamera';
+      else if (sampel[0] && Wajah.jarak(sampel[0], h.deskriptor) > 0.45) throw new Error('Wajah berubah saat direkam. Ulangi.');
+      else { sampel.push(h.deskriptor); $('#petunjuk').textContent = `Merekam ${sampel.length} dari 3…`; }
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    if (!dialog.open || muridAktif !== m) return;
+    $('#petunjuk').textContent = 'Menyimpan…';
+    await panggil('simpanWajah', token, m.nis, sampel, $('#setuju').checked);
+    dialog.close();
+    await coba(muatRekap);
+  } catch (e) {
+    if (e.kunci) return kembaliMasuk(e.message);
+    $('#petunjuk').textContent = e.message;
+    segarkanRekam();
+  }
+}
+
+function pilihTab(nama) {
+  $('#saring').hidden = nama === 'pengaturan';
+  for (const t of ['rekap', 'murid', 'pengaturan']) {
+    $(`#${t}`).hidden = t !== nama;
+    $(`#tab-${t}`).setAttribute('aria-selected', t === nama);
+  }
+}
+
+$('#tab-rekap').onclick = () => pilihTab('rekap');
+$('#tab-pengaturan').onclick = () => pilihTab('pengaturan');
+$('#tab-murid').onclick = () => pilihTab('murid');
+$('#tanggal').onchange = () => $('#tanggal').value && coba(muatRekap);
+$('#kelas').onchange = () => { gambarRekap(); gambarMurid(); };
+$('#keluar').onclick = () => { panggil('keluarGuru', token).catch(() => {}); kembaliMasuk(''); };
+$('#setuju').onchange = segarkanRekam;
+$('#rekam').onclick = rekam;
+$('#batal').onclick = () => dialog.close();
+dialog.onclose = () => { Wajah.mati(video); muridAktif = null; };
+let logo = '';
+function pakaiLogo(data) {
+  logo = data;
+  $('#contoh-logo').hidden = $('#hapus-logo').hidden = !data;
+  if (data) $('#contoh-logo').src = data;
+}
+/* Kecilkan sampai muat di satu sel Google Sheets (batasnya 50.000 karakter). */
+async function kecilkanLogo(berkas) {
+  const url = URL.createObjectURL(berkas);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const [l, t] = [img.naturalWidth || 192, img.naturalHeight || 192];
+    for (const sisi of [192, 144, 112, 80]) {
+      const c = document.createElement('canvas'), skala = sisi / Math.max(l, t);
+      c.width = Math.max(1, Math.round(l * skala));
+      c.height = Math.max(1, Math.round(t * skala));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const data = c.toDataURL('image/png');
+      if (data.length <= 45000) return data;
+    }
+  } finally { URL.revokeObjectURL(url); }
+  throw new Error('Logo terlalu besar');
+}
+$('#berkas-logo').onchange = async (e) => {
+  const berkas = e.target.files[0];
+  if (!berkas) return;
+  try { pakaiLogo(await kecilkanLogo(berkas)); $('#hasil-sekolah').textContent = 'Logo siap. Klik Simpan.'; }
+  catch { $('#hasil-sekolah').textContent = 'Gambar tidak bisa dibaca. Coba file PNG atau JPG.'; }
+  e.target.value = '';
+};
+$('#hapus-logo').onclick = () => { pakaiLogo(''); $('#hasil-sekolah').textContent = 'Logo dilepas. Klik Simpan.'; };
+$('#form-sekolah').onsubmit = (e) => {
+  e.preventDefault();
+  $('#hasil-sekolah').textContent = 'Menyimpan…';
+  coba(async () => {
+    try {
+      tampilSekolah(await panggil('simpanSekolah', token, $('#nama-sekolah').value, logo));
+      $('#hasil-sekolah').textContent = 'Tersimpan. Muat ulang perangkat kelas untuk melihatnya.';
+    } catch (g) { $('#hasil-sekolah').textContent = ''; throw g; }
+  });
+};
+$('#login').onsubmit = async (e) => {
+  e.preventDefault();
+  $('#login-galat').textContent = 'Memeriksa…';
+  try {
+    const r = await panggil('masukGuru', $('#password').value);
+    token = r.token;
+    $('#password').value = $('#login-galat').textContent = '';
+    tampilSekolah(r);
+    $('#nama-sekolah').value = r.sekolah;
+    pakaiLogo(r.logo);
+    $('#tanggal').value = r.tanggal;
+    $('#login').hidden = true;
+    $('#guru').hidden = false;
+    pilihTab('rekap');
+    coba(muatRekap);
+  } catch (g) { $('#login-galat').textContent = g.message; }
+};
+</script>
+</body></html>

@@ -1,0 +1,40 @@
+:root { --tinta:#17233b; --redup:#5b6780; --garis:#d5dbe6; --latar:#f3f5f9; --biru:#1f4fbf; --hijau:#12734a; --kuning:#8a5a00; --merah:#b3261e; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; font:16px/1.5 system-ui,sans-serif; color:var(--tinta); background:var(--latar); }
+h1 { font-size:1.25rem; margin:0; } h2 { font-size:1.1rem; margin:0 0 .75rem; }
+button,input,select { font:inherit; color:inherit; padding:.55rem .8rem; border:1px solid var(--garis); border-radius:8px; background:#fff; min-height:44px; }
+button { cursor:pointer; } button:disabled { opacity:.5; cursor:default; }
+button.utama { background:var(--biru); border-color:var(--biru); color:#fff; font-weight:600; }
+button.bahaya { color:var(--merah); }
+:focus-visible { outline:3px solid #8fb0ff; outline-offset:2px; }
+.galat { color:var(--merah); min-height:1.5em; margin:.5rem 0 0; }
+.login { max-width:340px; margin:14vh auto; padding:1.5rem; background:#fff; border:1px solid var(--garis); border-radius:12px; }
+.login label { display:block; margin:1rem 0 .3rem; } .login input,.login button { width:100%; } .login button { margin-top:.75rem; }
+
+/* Kiosk */
+.kiosk { min-height:100dvh; display:grid; grid-template-rows:auto 1fr auto; gap:1rem; padding:1rem; max-width:900px; margin:auto; }
+.kiosk header { display:flex; justify-content:space-between; align-items:baseline; }
+#jam { font-variant-numeric:tabular-nums; font-weight:600; }
+.bingkai { position:relative; background:var(--tinta); border-radius:16px; overflow:hidden; min-height:280px; border:6px solid var(--garis); }
+.bingkai video { width:100%; height:100%; position:absolute; inset:0; object-fit:cover; transform:scaleX(-1); }
+.bingkai.sukses { border-color:var(--hijau); } .bingkai.gagal { border-color:var(--merah); } .bingkai.aksi { border-color:var(--biru); }
+#pesan { text-align:center; min-height:6.2rem; }
+#pesan strong { display:block; font-size:clamp(1.6rem,5vw,2.4rem); line-height:1.2; } #pesan span { color:var(--redup); font-size:1.1rem; }
+
+.identitas { display:flex; align-items:center; gap:.8rem; min-width:0; }
+.identitas img { width:56px; height:56px; object-fit:contain; flex:none; }
+.identitas p { margin:0; color:var(--redup); overflow-wrap:anywhere; }
+.kiosk header { align-items:center; gap:1rem; }
+#suara { position:absolute; right:.75rem; top:.75rem; }
+
+/* Guru */
+.guru { max-width:1000px; margin:auto; padding:1rem; }
+.guru > header { display:flex; gap:.75rem; align-items:center; flex-wrap:wrap; margin-bottom:1rem; } .guru > header h1 { margin-right:auto; }
+.tab[aria-selected=true] { background:var(--tinta); color:#fff; border-color:var(--tinta); }
+.panel { background:#fff; border:1px solid var(--garis); border-radius:12px; padding:1rem; margin-bottom:1rem; }
+.baris { display:flex; gap:.6rem; flex-wrap:wrap; align-items:end; } .baris label { display:grid; gap:.2rem; font-size:.9rem; color:var(--redup); }
+.gulir { overflow-x:auto; } table { width:100%; border-collapse:collapse; } th,td { text-align:left; padding:.5rem .6rem; border-bottom:1px solid var(--garis); white-space:nowrap; }
+th { font-size:.85rem; color:var(--redup); } td button { margin-right:.4rem; } .ringkas { margin:.9rem 0; }
+dialog { border:0; border-radius:14px; padding:1.25rem; width:min(480px,94vw); color:inherit; } dialog::backdrop { background:#17233b99; }
+dialog .bingkai { aspect-ratio:4/3; margin:.75rem 0; } .setuju { display:flex; gap:.6rem; align-items:start; margin-bottom:.75rem; } .setuju input { min-height:0; width:20px; height:20px; flex:none; }

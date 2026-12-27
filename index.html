@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>Presensi Wajah</title><link rel="icon" href="data:,"><link rel="stylesheet" href="gaya.css">
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js" integrity="sha384-M5nePoB6/w/a9JhtegEibSLGiJy/+QMZZMfvcxjWVCQW/HPwrQ7i21V/Px/8AyVA" crossorigin="anonymous"></script>
+<script src="config.js"></script><script src="umum.js"></script>
+</head><body>
+<main id="kiosk" class="kiosk"><header><div class="identitas"><img id="logo" alt="" hidden><div><p id="sekolah" hidden></p><h1 id="kelas">Presensi Murid</h1></div></div><span id="jam"></span></header>
+<div class="bingkai" id="bingkai"><video id="video" playsinline muted></video><button id="suara" hidden>Aktifkan suara</button></div>
+<div id="pesan" role="status" aria-live="polite"><strong id="judul">Menyiapkan kamera…</strong><span id="rinci"></span></div></main>
+<script>
+/* Kode ada setelah tanda # sehingga tidak ikut terkirim ke penyedia hosting. */
+const KODE = new URLSearchParams(location.hash.slice(1)).get('k') || '';
+const video = $('#video');
+const BATAS_TANTANGAN = 8000;
+const audio = new AudioContext();
+
+/* Browser menahan suara sampai layar disentuh sekali. */
+function cekSuara() { $('#suara').hidden = audio.state === 'running'; }
+audio.onstatechange = cekSuara;
+document.addEventListener('click', () => audio.resume().catch(() => {}));
+
+/* Dua nada naik, tanpa file audio. */
+function bunyiBerhasil() {
+  if (audio.state !== 'running') return;
+  [[660, 0], [990, 0.14]].forEach(([nada, mulai]) => {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + mulai;
+    o.frequency.value = nada;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.4, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    o.connect(g).connect(audio.destination);
+    o.start(t);
+    o.stop(t + 0.36);
+  });
+}
+
+const jeda = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function tampil(judul, rinci = '', kelas = '') {
+  if ($('#judul').textContent !== judul) $('#judul').textContent = judul;
+  if ($('#rinci').textContent !== rinci) $('#rinci').textContent = rinci;
+  $('#bingkai').className = `bingkai ${kelas}`;
+}
+
+/* Tunggu wajah lurus, lalu kembalikan sidiknya. Tanpa `batas`, menunggu terus. */
+async function ambilLurus(judul, batas, pantau) {
+  const mulai = Date.now();
+  while (!batas || Date.now() - mulai < batas) {
+    const h = await Wajah.baca(video, true);
+    pantau?.(h);
+    if (h.masalah) tampil(Wajah.pesan[h.masalah]);
+    else if (!Wajah.lurus(h.arah)) tampil(judul);
+    else return h;
+    await jeda(80);
+  }
+  throw new Error('Waktu habis. Coba lagi.');
+}
+
+async function satuPresensi() {
+  const awal = await ambilLurus('Lihat lurus ke kamera');
+
+  /* Tantangan acak agar foto cetak atau foto di layar HP sulit dipakai. */
+  const kiri = Math.random() < 0.5;
+  const perintah = kiri ? '← Menoleh ke kiri' : 'Menoleh ke kanan →';
+  let hilang = 0;
+  const pantau = (h) => {
+    hilang = h.masalah === 'kosong' ? hilang + 1 : 0;
+    if (h.masalah === 'ramai') throw new Error('Satu orang saja di depan kamera.');
+    if (hilang > 4) throw new Error('Wajah tidak terlihat. Coba lagi.');
+  };
+  tampil(perintah, 'Pelan-pelan saja', 'aksi');
+  const mulai = Date.now();
+  for (;;) {
+    if (Date.now() - mulai > BATAS_TANTANGAN) throw new Error('Gerakan belum terbaca. Coba lagi.');
+    const h = await Wajah.baca(video, false);
+    pantau(h);
+    if (!h.masalah && (kiri ? h.arah - awal.arah > 0.15 : awal.arah - h.arah > 0.15)) break;
+    await jeda(60);
+  }
+
+  tampil('Kembali lihat ke depan', '', 'aksi');
+  const akhir = await ambilLurus('Kembali lihat ke depan', BATAS_TANTANGAN, pantau);
+  if (Wajah.jarak(awal.deskriptor, akhir.deskriptor) > 0.5) throw new Error('Wajah berubah. Coba lagi.');
+
+  const deskriptor = awal.deskriptor.map((x, i) => (x + akhir.deskriptor[i]) / 2);
+  tampil('Memeriksa…', '', 'aksi');
+  const r = await panggil('presensi', KODE, deskriptor);
+  if (r.baru) bunyiBerhasil();
+  const status = { hadir: 'Hadir', terlambat: 'Terlambat', izin: 'Izin', sakit: 'Sakit', alpa: 'Alpa' }[r.status];
+  tampil(r.nama, `${r.kelas} · ${r.baru ? `${status}, pukul ${r.jam}` : `Sudah tercatat hari ini: ${status}`}`, 'sukses');
+}
+
+async function jalan() {
+  try {
+    const info = await panggil('infoKelas', KODE);
+    tampilSekolah(info);
+    $('#kelas').textContent = `Presensi Kelas ${info.kelas}`;
+    await Promise.all([Wajah.muat(), Wajah.kamera(video)]);
+  } catch (e) { return tampil('Belum siap', e.message, 'gagal'); }
+  for (;;) {
+    try {
+      await satuPresensi();
+      await jeda(3000);
+    } catch (e) {
+      if (e.kunci) return tampil('Perangkat tidak aktif', e.message, 'gagal');
+      tampil(e.message, '', 'gagal');
+      await jeda(2500);
+    }
+  }
+}
+
+setInterval(() => { $('#jam').textContent = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }); }, 1000);
+cekSuara();
+jalan();
+</script>
+</body></html>
