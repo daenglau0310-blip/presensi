@@ -71,6 +71,8 @@ async function segarkanPosisi() {
     if (!posisi || e.ditolak || Date.now() - posisiDiambil > 900000) { posisi = null; throw e; }
   }
 }
+/* Tidak ditunggu: WhatsApp yang lambat atau gagal tidak boleh menahan antrean murid. */
+const kirimNotif = () => { panggil('kirimNotif', KODE).catch(() => {}); };
 async function muatJadwal() {
   if (posisi) await segarkanPosisi();
   let info = await panggil('infoKelas', KODE, posisi);
@@ -82,6 +84,7 @@ async function muatJadwal() {
   if (info.lokasiGalat) throw Object.assign(new Error(info.lokasiGalat), { lokasi: true });
   tampilSekolah(info);
   jadwal = { ...info, diambil: Date.now() };
+  kirimNotif();
 }
 function jamServer() {
   const m = Math.floor(((jadwal.detik + (Date.now() - jadwal.diambil) / 1000) % 86400) / 60);
@@ -125,7 +128,7 @@ async function satuPresensi(sesi) {
   const deskriptor = awal.deskriptor.map((x, i) => (x + akhir.deskriptor[i]) / 2);
   tampil('Memeriksa…', '', 'aksi');
   const r = await panggil('presensi', KODE, deskriptor, posisi);
-  if (r.baru) bunyiBerhasil();
+  if (r.baru) { bunyiBerhasil(); kirimNotif(); }
   const ket = r.sesi === 'pulang' ? 'Pulang' : { hadir: 'Hadir', terlambat: r.menit ? `Hadir, terlambat ${r.menit} menit` : 'Hadir, terlambat', izin: 'Izin', sakit: 'Sakit', alpa: 'Alpa' }[r.status];
   tampil(r.nama, `${r.kelas} · ${r.baru ? '' : 'Sudah tercatat: '}${ket}${r.jam ? `, pukul ${r.jam}` : ''}`, 'sukses');
 }

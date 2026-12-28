@@ -18,7 +18,7 @@
 <label data-tab="laporan">Periode<select id="periode"><option value="hari">Hari ini</option><option value="pekan">7 hari terakhir</option><option value="bulan" selected>Bulan ini</option><option value="semester">Semester ini</option><option value="pilih">Pilih tanggal</option></select></label>
 <label data-tab="laporan">Dari<input type="date" id="dari"></label><label data-tab="laporan">Sampai<input type="date" id="sampai"></label></div></div>
 <section id="rekap"><div class="panel">
-<p id="ringkas" class="ringkas"></p><div class="gulir"><table><thead><tr><th>Nama</th><th>Kelas</th><th>Masuk</th><th>Pulang</th><th>Terlambat</th><th>Status</th><th>Metode</th></tr></thead><tbody id="isi-rekap"></tbody></table></div></div></section>
+<p id="ringkas" class="ringkas"></p><details id="notif" class="ringkas" hidden><summary id="notif-ringkas"></summary><ul id="notif-gagal"></ul></details><div class="gulir"><table><thead><tr><th>Nama</th><th>Kelas</th><th>Masuk</th><th>Pulang</th><th>Terlambat</th><th>Status</th><th>Metode</th></tr></thead><tbody id="isi-rekap"></tbody></table></div></div></section>
 <section id="laporan" hidden><div class="baris aksi-laporan"><button id="tombol-cetak" class="utama" disabled>Cetak / PDF</button><button id="tombol-excel" disabled>Unduh Excel</button><span id="pesan-laporan" role="status"></span></div>
 <div id="isi-hasil" hidden><div class="panel"><div id="angka-angka" class="angka-angka"></div><p id="catatan-laporan" class="redup"></p></div>
 <div class="panel"><h2>Kehadiran per hari</h2><div id="grafik-harian" class="grafik"></div></div>
@@ -38,6 +38,7 @@
 <h2>Lokasi presensi</h2><label class="setuju"><input type="checkbox" id="lokasi-aktif"><span>Batasi presensi hanya di sekitar titik ini. Halaman guru tetap bisa dibuka dari mana saja.</span></label>
 <div class="baris"><label>Koordinat (lintang, bujur)<input id="koordinat" placeholder="-6.200000, 106.816666" maxlength="60" size="26"></label><label>Radius (meter)<input type="number" id="radius" min="20" max="5000" value="150"></label><button type="button" id="lokasi-ini">Pakai lokasi perangkat ini</button></div>
 <p class="ringkas"><span id="info-lokasi" role="status"></span> <a id="lihat-peta" target="_blank" rel="noopener noreferrer" hidden>Lihat di Google Maps</a></p>
+<h2>Notifikasi WhatsApp</h2><p id="info-wa" class="redup"></p><div class="baris" id="jenis-wa"></div>
 <button class="utama">Simpan</button> <span id="hasil-sekolah" role="status"></span></form></section></main>
 <dialog id="daftar"><h2 id="daftar-nama"></h2><div class="bingkai"><video id="video" playsinline muted></video></div>
 <p id="petunjuk" role="status">Menyiapkan kamera…</p>
@@ -118,9 +119,23 @@ async function muatDetail() {
 $('#detail-dari').onchange = $('#detail-sampai').onchange = muatDetail;
 $('#detail-tutup').onclick = () => $('#detail').close();
 
+function gambarNotif(n) {
+  $('#notif').hidden = !n;
+  if (!n) return;
+  $('#notif-ringkas').textContent = `WhatsApp: ${n.terkirim} terkirim · ${n.menunggu} menunggu · ${n.gagal.length} gagal${n.tanpaNomor ? ` · ${n.tanpaNomor} murid tanpa nomor WA` : ''}`;
+  $('#notif-gagal').replaceChildren(...(n.gagal.length ? n.gagal.map((g) => `${g.nama} (${g.status}): ${g.alasan}`) : ['Tidak ada yang gagal.']).map((x) => { const li = el('li'); li.textContent = x; return li; }));
+}
+/* Server menahan perubahan manual 20 detik, jadi salah pilih masih bisa dibetulkan. */
+let tundaNotif;
+function kirimNotif(detik) {
+  clearTimeout(tundaNotif);
+  tundaNotif = setTimeout(() => panggil('kirimNotif', token).then(muatRekap).catch(() => {}), detik * 1000);
+}
 async function muatRekap() {
   $('#ringkas').textContent = 'Memuat…';
-  dataRekap = (await panggil('daftarHari', token, $('#tanggal').value)).murid;
+  const hasil = await panggil('daftarHari', token, $('#tanggal').value);
+  dataRekap = hasil.murid;
+  gambarNotif(hasil.notif);
   const pilih = $('#kelas');
   const lama = pilih.value;
   const daftar = [...new Set(dataRekap.map((r) => r.kelas))];
@@ -143,7 +158,7 @@ function gambarRekap() {
     s.value = r.status || '';
     s.onchange = () => coba(async () => {
       s.disabled = true;
-      try { await panggil('ubahStatus', token, r.nis, $('#tanggal').value, s.value); } finally { await muatRekap(); }
+      try { await panggil('ubahStatus', token, r.nis, $('#tanggal').value, s.value); kirimNotif(22); } finally { await muatRekap(); }
     });
     return barisTabel(tombolNama(r), r.kelas, r.jam, r.pulang, r.menit ? `${r.menit} menit` : '', s, r.metode);
   }));
@@ -294,6 +309,15 @@ function isiTtd(data) {
   $('#radius').value = l.radius || 150;
   $('#info-lokasi').textContent = '';
   segarkanPeta();
+  const wa = ttd.notif || { siap: false, jenis: [] };
+  $('#info-wa').textContent = wa.siap ? 'Pilih status yang dikirim ke orang tua/wali.' : 'Belum terhubung. Di Google Sheets, jalankan menu Presensi > 4. Hubungkan WhatsApp.';
+  $('#jenis-wa').hidden = !wa.siap;
+  $('#jenis-wa').replaceChildren(...['Hadir', 'Terlambat', 'Pulang', 'Izin', 'Sakit', 'Alpa'].map((x) => {
+    const label = el('label'), c = el('input');
+    label.className = 'setuju'; c.type = 'checkbox'; c.value = x; c.checked = wa.jenis.includes(x);
+    label.append(c, x);
+    return label;
+  }));
   gambarWali();
 }
 function gambarWali() {
@@ -369,6 +393,7 @@ $('#lokasi-ini').onclick = async () => {
   } catch (e) { $('#info-lokasi').textContent = e.message; }
 };
 const bacaTtd = () => ({
+  ...(ttd.notif && ttd.notif.siap ? { notif: [...document.querySelectorAll('#jenis-wa input:checked')].map((c) => c.value) } : {}),
   lokasi: { aktif: $('#lokasi-aktif').checked, ...bacaKoordinat(), radius: Number($('#radius').value) || null },
   kepala: $('#kepala').value, nipKepala: $('#nip-kepala').value, kota: $('#kota').value,
   wali: [...$('#isi-wali').children].map((tr) => {
