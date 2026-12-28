@@ -22,13 +22,13 @@ function susunRekap(murid, catatan) {
 const huruf = (s) => (s === 'terlambat' ? 'H*' : s.charAt(0).toUpperCase());
 const tanggalPanjang = (t) => new Date(`${t}T00:00:00Z`).toLocaleDateString('id-ID', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
 
-function gambarCetak(wadah, { tanggal, kelas }, { sekolah, logo, dari, sampai, ttd, hariIni }) {
+function gambarCetak(wadah, { tanggal, kelas }, { sekolah, logo, dari, sampai, ttd, hariIni, grafik }) {
   /* Lebih dari 31 hari tidak muat di kertas, jadi hanya jumlahnya yang dicetak. */
   const rinci = tanggal.length <= 31;
   const el = (tag, isi = '', kelasCss = '') => Object.assign(document.createElement(tag), { textContent: isi, className: kelasCss });
   const baris = (tag, isi) => { const tr = el('tr'); tr.append(...isi.map(([x, k]) => el(tag, x, k))); return tr; };
   const lintasBulan = new Set(tanggal.map((t) => t.slice(0, 7))).size > 1;
-  wadah.replaceChildren(...kelas.map((k) => {
+  wadah.replaceChildren(...kelas.flatMap((k) => {
     const wali = ttd.wali.find((w) => w.kelas === k.nama) || {};
     const tanda = (atas, jabatan, nama, nip) => { const d = el('div'); d.append(el('p', atas), el('p', jabatan), el('p', nama || '\u00a0', nama ? 'nama-ttd' : 'nama-ttd kosong'), el('p', `NIP. ${nip || ''}`)); return d; };
     const tt = el('div', '', 'ttd');
@@ -42,8 +42,27 @@ function gambarCetak(wadah, { tanggal, kelas }, { sekolah, logo, dari, sampai, t
     k.murid.forEach((m, i) => tb.append(baris('td', [[i + 1], [m.nis], [m.nama], ...(rinci ? m.status.map((s) => [huruf(s), 'tgl']) : []), ...m.jumlah.map((n) => [n, 'jml'])])));
     tabel.append(th, tb);
     hal.append(kepala, tabel, el('p', `${rinci ? 'H = hadir, H* = hadir tetapi terlambat, I = izin, S = sakit, A = alpa. ' : ''}Terlambat = berapa kali (sudah termasuk Hadir), Menit = total menit terlambat. Hari sekolah tercatat: ${tanggal.length}.`, 'keterangan'), tt);
-    return hal;
+    return grafik ? [hal, halamanGrafik(k, tanggal, el)] : [hal];
   }));
+}
+
+/* Halaman tambahan per kelas; tabel dan tanda tangan tetap di halaman pertama. */
+function halamanGrafik(k, tanggal, el) {
+  const l = hitungLaporan({ tanggal, kelas: [k] }), hal = el('section', '', 'hal-grafik');
+  const bagian = (judul, gambar, kelasCss = 'grafik') => {
+    const d = el('div', '', kelasCss);
+    d.dataset.lebar = 1000;
+    gambar(d);
+    const b = el('div', '', 'bagian-grafik');
+    b.append(el('h2', judul), d);
+    return b;
+  };
+  hal.append(el('h1', `Grafik Kehadiran Kelas ${k.nama}`), el('p', `Rata-rata kehadiran ${teksPersen(l.rata(l.murid))}. Terlambat ${l.total[5]} kali, ${l.total[6].toLocaleString('id-ID')} menit.`),
+    bagian('Kehadiran per hari', (d) => gambarGaris(d, l.harian)));
+  if (l.total[6]) hal.append(bagian('Menit terlambat per hari', (d) => gambarKolom(d, l.harian)));
+  const terendah = [...l.murid].sort((a, b) => l.masuk(a) - l.masuk(b) || a.nama.localeCompare(b.nama)).slice(0, 5);
+  hal.append(bagian('Murid dengan kehadiran terendah', (d) => gambarBatang(d, terendah.map((m) => ({ nama: m.nama, nilai: persen(l.masuk(m), tanggal.length), rinci: '' }))), ''));
+  return hal;
 }
 
 /* Penulis .xlsx kecil. Excel menjaga nol di depan NIS dan kolomnya tidak tergantung setelan bahasa. */

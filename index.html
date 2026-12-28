@@ -152,7 +152,7 @@ async function jalan() {
       const sesi = sesiSekarang();
       $('#kelas').textContent = `Presensi ${sesi === 'pulang' ? 'Pulang' : sesi ? 'Masuk' : ''} Kelas ${jadwal.kelas}`.replace('  ', ' ');
       if (!sesi) {
-        if (!jadwal.aktif) tampil('Hari ini libur', 'Sampai jumpa di hari sekolah');
+        if (!jadwal.aktif) tampil('Hari ini libur', jadwal.libur || 'Sampai jumpa di hari sekolah');
         else tampil('Presensi sedang ditutup', jamServer() < jadwal.jamPulang ? `Presensi pulang dibuka pukul ${jadwal.jamPulang}` : 'Sampai jumpa');
         await jeda(10000);
         continue;

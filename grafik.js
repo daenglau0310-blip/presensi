@@ -32,7 +32,7 @@ function gambarRingkasan(wadah, l) {
 }
 
 function gambarGaris(wadah, harian) {
-  const L = Math.max(280, wadah.clientWidth), T = 220, kiri = 44, kanan = 52, atas = 14, bawah = 28;
+  const L = Number(wadah.dataset.lebar) || Math.max(280, wadah.clientWidth), T = 220, kiri = 44, kanan = 52, atas = 14, bawah = 28;
   const x = (i) => (harian.length === 1 ? (kiri + L - kanan) / 2 : kiri + (i * (L - kiri - kanan)) / (harian.length - 1));
   const y = (v) => atas + (1 - v / 100) * (T - atas - bawah);
   const akhir = harian.length - 1;
@@ -66,7 +66,7 @@ function gambarGaris(wadah, harian) {
 
 /* Kolom menit terlambat per hari. Sumbunya sendiri, tidak digabung dengan persentase. */
 function gambarKolom(wadah, harian) {
-  const L = Math.max(280, wadah.clientWidth), T = 200, kiri = 44, kanan = 12, atas = 14, bawah = 28;
+  const L = Number(wadah.dataset.lebar) || Math.max(280, wadah.clientWidth), T = 200, kiri = 44, kanan = 12, atas = 14, bawah = 28;
   const maks = Math.max(...harian.map((h) => h.menit)), pangkat = 10 ** Math.floor(Math.log10(maks / 2 || 1));
   const satuan = [1, 2, 2.5, 5, 10].map((x) => Math.ceil(x * pangkat)).find((x) => x * 2 >= maks), puncak = satuan * 2;
   const lebar = (L - kiri - kanan) / harian.length, tebal = Math.min(24, Math.max(2, lebar - 2));

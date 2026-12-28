@@ -40,6 +40,9 @@ th { font-size:.85rem; color:var(--redup); } td button { margin-right:.4rem; } .
 dialog { border:0; border-radius:14px; padding:1.25rem; width:min(480px,94vw); color:inherit; } dialog::backdrop { background:#17233b99; }
 dialog .bingkai { aspect-ratio:4/3; margin:.75rem 0; } .setuju { display:flex; gap:.6rem; align-items:start; margin-bottom:.75rem; } .setuju input { min-height:0; width:20px; height:20px; flex:none; }
 
+.jarak { margin-top:1.5rem; } #form-ganti label { display:grid; gap:.2rem; margin-top:.75rem; }
+.aksi-laporan .setuju { display:flex; margin:0; align-items:center; font-size:1rem; color:inherit; }
+
 /* Rekap dan grafik */
 .redup { color:var(--redup); margin:.75rem 0 0; font-size:.95rem; } .kanan { text-align:right; font-variant-numeric:tabular-nums; }
 .aksi-laporan { align-items:center; margin-bottom:1rem; }
@@ -69,5 +72,6 @@ td input[type=checkbox] { width:22px; height:22px; min-height:0; } input:disable
   #cetak .rapat th, #cetak .rapat td { padding-top:.25mm; padding-bottom:.25mm; line-height:1.05; }
   #cetak .ttd { display:flex; justify-content:space-between; padding:3mm 12mm 0; break-inside:avoid; line-height:1.25; } #cetak .ttd > div { min-width:60mm; }
   #cetak .nama-ttd { margin-top:13mm; font-weight:700; text-decoration:underline; } #cetak .nama-ttd.kosong { width:55mm; border-bottom:1px solid #000; text-decoration:none; }
+  #cetak .hal-grafik h2 { font-size:10pt; margin:0 0 1mm; } #cetak .bagian-grafik { margin-top:3mm; break-inside:avoid; } #cetak .batang { padding:.4mm 0; } #cetak .isi { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
   #cetak .rapat .keterangan { margin-top:1mm; } #cetak .rapat .ttd { padding-top:1mm; font-size:8.5pt; line-height:1.15; } #cetak .rapat .nama-ttd { margin-top:10mm; }
 }

@@ -5,21 +5,23 @@
 <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js" integrity="sha384-M5nePoB6/w/a9JhtegEibSLGiJy/+QMZZMfvcxjWVCQW/HPwrQ7i21V/Px/8AyVA" crossorigin="anonymous"></script>
 <script src="config.js"></script><script src="umum.js"></script><script src="ekspor.js"></script><script src="grafik.js"></script>
 </head><body>
-<form id="login" class="login"><h1>Masuk sebagai guru</h1><label for="password">Password guru</label>
+<form id="login" class="login"><h1>Masuk sebagai guru</h1><label for="username">Username</label>
+<input id="username" autocomplete="username" autocapitalize="off" placeholder="admin, atau NIP wali kelas"><label for="password">Password</label>
 <input id="password" type="password" autocomplete="current-password" required><button class="utama">Masuk</button><p id="login-galat" class="galat" role="alert"></p></form>
 <main id="guru" class="guru" hidden>
-<header><div class="identitas"><img id="logo" alt="" hidden><div><p id="sekolah" hidden></p><h1>Presensi Murid</h1></div></div><div role="tablist"><button class="tab" role="tab" id="tab-rekap" aria-selected="true">Harian</button>
+<header><div class="identitas"><img id="logo" alt="" hidden><div><p id="sekolah" hidden></p><h1 id="judul-guru">Presensi Murid</h1></div></div><div role="tablist"><button class="tab" role="tab" id="tab-rekap" aria-selected="true">Harian</button>
 <button class="tab" role="tab" id="tab-laporan" aria-selected="false">Rekap &amp; Grafik</button>
 <button class="tab" role="tab" id="tab-murid" aria-selected="false">Data wajah</button>
-<button class="tab" role="tab" id="tab-pengaturan" aria-selected="false">Sekolah</button></div><button id="keluar">Keluar</button></header>
+<button class="tab" role="tab" id="tab-pengaturan" aria-selected="false">Sekolah</button></div><button id="ganti" hidden>Ganti password</button><button id="keluar">Keluar</button></header>
 <p id="galat" class="galat" role="alert"></p>
 <div class="panel" id="saring"><div class="baris"><label data-tab="rekap">Tanggal<input type="date" id="tanggal"></label>
 <label>Kelas<select id="kelas"><option value="">Semua kelas</option></select></label>
 <label data-tab="laporan">Periode<select id="periode"><option value="hari">Hari ini</option><option value="pekan">7 hari terakhir</option><option value="bulan" selected>Bulan ini</option><option value="semester">Semester ini</option><option value="pilih">Pilih tanggal</option></select></label>
 <label data-tab="laporan">Dari<input type="date" id="dari"></label><label data-tab="laporan">Sampai<input type="date" id="sampai"></label></div></div>
 <section id="rekap"><div class="panel">
+<p id="info-libur" class="ringkas" hidden></p><div class="baris"><button id="hadirkan" class="utama" disabled></button><button id="batal-hadir" hidden>Batalkan</button><span id="pesan-hadir" role="status"></span></div>
 <p id="ringkas" class="ringkas"></p><details id="notif" class="ringkas" hidden><summary id="notif-ringkas"></summary><ul id="notif-gagal"></ul></details><div class="gulir"><table><thead><tr><th>Nama</th><th>Kelas</th><th>Masuk</th><th>Pulang</th><th>Terlambat</th><th>Status</th><th>Metode</th></tr></thead><tbody id="isi-rekap"></tbody></table></div></div></section>
-<section id="laporan" hidden><div class="baris aksi-laporan"><button id="tombol-cetak" class="utama" disabled>Cetak / PDF</button><button id="tombol-excel" disabled>Unduh Excel</button><span id="pesan-laporan" role="status"></span></div>
+<section id="laporan" hidden><div class="baris aksi-laporan"><button id="tombol-cetak" class="utama" disabled>Cetak / PDF</button><label class="setuju"><input type="checkbox" id="cetak-grafik"><span>Sertakan grafik</span></label><button id="tombol-excel" disabled>Unduh Excel</button><span id="pesan-laporan" role="status"></span></div>
 <div id="isi-hasil" hidden><div class="panel"><div id="angka-angka" class="angka-angka"></div><p id="catatan-laporan" class="redup"></p></div>
 <div class="panel"><h2>Kehadiran per hari</h2><div id="grafik-harian" class="grafik"></div></div>
 <div class="panel"><h2 id="judul-batang"></h2><div id="grafik-batang"></div></div>
@@ -31,8 +33,11 @@
 <div class="baris"><label>Nama sekolah<input id="nama-sekolah" maxlength="100"></label><label>Logo (PNG, JPG, atau SVG)<input id="berkas-logo" type="file" accept="image/*"></label></div>
 <p class="identitas ringkas"><img id="contoh-logo" alt="Logo yang akan disimpan" hidden><button type="button" id="hapus-logo" hidden>Hapus logo</button></p>
 <h2>Penandatangan hasil cetak</h2><div class="baris"><label>Kepala sekolah<input id="kepala" maxlength="100"></label><label>NIP kepala sekolah<input id="nip-kepala" maxlength="100"></label><label>Kota (untuk tanggal surat)<input id="kota" maxlength="100"></label></div>
-<div class="gulir ringkas"><table><thead><tr><th>Kelas</th><th>Nama wali kelas</th><th>NIP wali kelas</th></tr></thead><tbody id="isi-wali"></tbody></table></div>
-<h2>Jadwal presensi</h2><p class="redup">Lewat jam masuk dihitung terlambat. Setelah batas masuk, murid tanpa catatan otomatis alpa. Hilangkan centang untuk hari libur.</p>
+<div class="gulir ringkas"><table><thead><tr><th>Kelas</th><th>Nama wali kelas</th><th>NIP wali kelas</th><th>Akun</th></tr></thead><tbody id="isi-wali"></tbody></table></div>
+<p class="redup">Wali kelas masuk di halaman ini dengan username NIP. Password awalnya juga NIP dan wajib diganti saat pertama masuk.</p>
+<h2 class="jarak">Tanggal merah dan libur sekolah</h2><p class="redup">Berlaku untuk semua kelas. Pada tanggal ini presensi ditutup dan tidak ada alpa otomatis.</p>
+<div class="gulir ringkas"><table><thead><tr><th>Mulai</th><th>Sampai</th><th>Keterangan</th><th></th></tr></thead><tbody id="isi-libur"></tbody></table></div><button type="button" id="tambah-libur">Tambah tanggal libur</button>
+<h2 class="jarak">Jadwal presensi</h2><p class="redup">Lewat jam masuk dihitung terlambat. Setelah batas masuk, murid tanpa catatan otomatis alpa. Hilangkan centang untuk hari libur.</p>
 <div class="baris"><label>Kelas<select id="kelas-jadwal"></select></label><button type="button" id="samakan-hari">Samakan semua hari dengan Senin</button><button type="button" id="samakan">Salin ke semua kelas</button></div>
 <div class="gulir ringkas"><table><thead><tr><th>Hari</th><th>Sekolah</th><th>Jam masuk</th><th>Batas masuk</th><th>Jam pulang</th><th>Batas pulang</th></tr></thead><tbody id="isi-jadwal"></tbody></table></div>
 <h2>Lokasi presensi</h2><label class="setuju"><input type="checkbox" id="lokasi-aktif"><span>Batasi presensi hanya di sekitar titik ini. Halaman guru tetap bisa dibuka dari mana saja.</span></label>
@@ -46,12 +51,17 @@
 <div class="baris"><button id="rekam" class="utama" disabled>Rekam wajah</button><button id="batal">Batal</button></div></dialog>
 <dialog id="detail" class="lebar"><h2 id="detail-nama"></h2><div class="baris"><label>Dari<input type="date" id="detail-dari"></label><label>Sampai<input type="date" id="detail-sampai"></label><button id="detail-tutup">Tutup</button></div>
 <p id="detail-ringkas" class="ringkas" role="status"></p><div class="gulir"><table><thead><tr><th>Tanggal</th><th>Masuk</th><th>Pulang</th><th>Status</th><th class="kanan">Menit terlambat</th><th>Metode</th></tr></thead><tbody id="isi-detail"></tbody></table></div></dialog>
+<dialog id="dialog-ganti"><form id="form-ganti"><h2>Ganti password</h2><p id="ganti-info" class="redup"></p>
+<label id="baris-lama">Password lama<input id="sandi-lama" type="password" autocomplete="current-password" required></label><label>Password baru (minimal 8 karakter)<input id="sandi-baru" type="password" autocomplete="new-password" minlength="8" maxlength="100" required></label><label>Ulangi password baru<input id="sandi-ulang" type="password" autocomplete="new-password" required></label>
+<p id="ganti-galat" class="galat" role="alert"></p><div class="baris"><button class="utama">Simpan password</button><button type="button" id="ganti-batal">Batal</button></div></form></dialog>
 <div id="cetak"></div>
 <script>
 const video = $('#video');
 const dialog = $('#daftar');
 let token = null;
 let hariIni = '';
+let wali = false;
+let liburHari = '';
 let dataRekap = [];
 let muridAktif = null;
 let modelSiap = false;
@@ -70,7 +80,9 @@ function barisTabel(...isi) {
 }
 function kembaliMasuk(pesan) {
   token = null;
+  for (const k of Object.keys(tundaNotif)) { clearTimeout(tundaNotif[k]); delete tundaNotif[k]; }
   if (dialog.open) dialog.close();
+  if ($('#dialog-ganti').open) $('#dialog-ganti').close();
   if ($('#detail').open) $('#detail').close();
   $('#guru').hidden = true;
   $('#login').hidden = false;
@@ -126,28 +138,60 @@ function gambarNotif(n) {
   $('#notif-gagal').replaceChildren(...(n.gagal.length ? n.gagal.map((g) => `${g.nama} (${g.status}): ${g.alasan}`) : ['Tidak ada yang gagal.']).map((x) => { const li = el('li'); li.textContent = x; return li; }));
 }
 /* Server menahan perubahan manual 20 detik, jadi salah pilih masih bisa dibetulkan. */
-let tundaNotif;
+const tundaNotif = {};
 function kirimNotif(detik) {
-  clearTimeout(tundaNotif);
-  tundaNotif = setTimeout(() => panggil('kirimNotif', token).then(muatRekap).catch(() => {}), detik * 1000);
+  clearTimeout(tundaNotif[detik]);
+  tundaNotif[detik] = setTimeout(() => panggil('kirimNotif', token).then(muatRekap).catch(() => {}), detik * 1000);
 }
 async function muatRekap() {
   $('#ringkas').textContent = 'Memuat…';
   const hasil = await panggil('daftarHari', token, $('#tanggal').value);
   dataRekap = hasil.murid;
+  liburHari = hasil.libur;
   gambarNotif(hasil.notif);
   const pilih = $('#kelas');
   const lama = pilih.value;
   const daftar = [...new Set(dataRekap.map((r) => r.kelas))];
-  pilih.replaceChildren(new Option('Semua kelas', ''), ...daftar.map((k) => new Option(k, k)));
-  pilih.value = daftar.includes(lama) ? lama : '';
+  const satu = wali && daftar.length === 1;
+  pilih.replaceChildren(...(satu ? [] : [new Option('Semua kelas', '')]), ...daftar.map((k) => new Option(k, k)));
+  pilih.value = satu ? daftar[0] : daftar.includes(lama) ? lama : '';
   gambarRekap();
   gambarMurid();
 }
+/* Satu klik mengisi Hadir untuk semua yang belum tercatat; bisa dibatalkan. */
+let hadirTerakhir = null;
+function lupakanHadir() { hadirTerakhir = null; $('#batal-hadir').hidden = true; $('#pesan-hadir').textContent = ''; }
+$('#hadirkan').onclick = () => coba(async () => {
+  const [kelas, tanggal] = [$('#kelas').value, $('#tanggal').value];
+  $('#hadirkan').disabled = true;
+  lupakanHadir();
+  try {
+    const { nis } = await panggil('hadirkanKelas', token, kelas, tanggal);
+    hadirTerakhir = { kelas, tanggal, nis };
+    $('#batal-hadir').hidden = !nis.length;
+    const wa = !$('#notif').hidden && tanggal === hariIni;
+    $('#pesan-hadir').textContent = `${nis.length} murid dicatat hadir. Ubah yang tidak masuk di tabel.${wa ? ' WhatsApp dikirim 5 menit lagi; biarkan halaman ini terbuka.' : ''}`;
+    if (wa) kirimNotif(302);
+  } finally { await muatRekap(); }
+});
+$('#batal-hadir').onclick = () => coba(async () => {
+  const h = hadirTerakhir;
+  if (!h) return;
+  $('#batal-hadir').disabled = true;
+  try {
+    await panggil('batalHadir', token, h.kelas, h.tanggal, h.nis);
+    lupakanHadir();
+    $('#pesan-hadir').textContent = 'Dibatalkan.';
+  } finally { $('#batal-hadir').disabled = false; await muatRekap(); }
+});
 function gambarRekap() {
   const k = $('#kelas').value;
   const data = dataRekap.filter((r) => !k || r.kelas === k);
   const n = (s) => data.filter((r) => (r.status || '') === s).length;
+  $('#info-libur').hidden = !liburHari;
+  $('#info-libur').textContent = `Libur: ${liburHari}`;
+  $('#hadirkan').textContent = k ? `Hadirkan semua ${k} (${n('')} belum tercatat)` : 'Hadirkan semua (pilih kelas dulu)';
+  $('#hadirkan').disabled = !k || !n('') || Boolean(liburHari);
   $('#ringkas').textContent = data.length
     ? `Hadir ${n('hadir') + n('terlambat')} (${n('terlambat')} terlambat) · Izin ${n('izin')} · Sakit ${n('sakit')} · Alpa ${n('alpa')} · Belum tercatat ${n('')}`
     : 'Belum ada murid. Isi lembar Murid di Google Sheets.';
@@ -233,8 +277,8 @@ $('#tab-rekap').onclick = () => pilihTab('rekap');
 $('#tab-laporan').onclick = () => { pilihTab('laporan'); muatLaporan(); };
 $('#tab-pengaturan').onclick = () => { pilihTab('pengaturan'); isiTtd(); };
 $('#tab-murid').onclick = () => pilihTab('murid');
-$('#tanggal').onchange = () => $('#tanggal').value && coba(muatRekap);
-$('#kelas').onchange = () => { gambarRekap(); gambarMurid(); if (!$('#laporan').hidden) tampilLaporan(); };
+$('#tanggal').onchange = () => { lupakanHadir(); return $('#tanggal').value && coba(muatRekap); };
+$('#kelas').onchange = () => { lupakanHadir(); gambarRekap(); gambarMurid(); if (!$('#laporan').hidden) tampilLaporan(); };
 $('#keluar').onclick = () => { panggil('keluarGuru', token).catch(() => {}); kembaliMasuk(''); };
 $('#setuju').onchange = segarkanRekam;
 $('#rekam').onclick = rekam;
@@ -286,7 +330,7 @@ window.addEventListener('resize', () => { clearTimeout(tundaUkuran); tundaUkuran
 
 $('#tombol-cetak').onclick = () => coba(async () => {
   gambarCetak($('#cetak'), susunRekap(muridTerpilih(), catatanLaporan), {
-    sekolah: $('#sekolah').textContent, logo: $('#logo').getAttribute('src'), dari: $('#dari').value, sampai: $('#sampai').value, ttd, hariIni });
+    sekolah: $('#sekolah').textContent, logo: $('#logo').getAttribute('src'), dari: $('#dari').value, sampai: $('#sampai').value, ttd, hariIni, grafik: $('#cetak-grafik').checked });
   await Promise.all([...$('#cetak').querySelectorAll('img')].map((g) => g.decode().catch(() => {})));
   pesanLaporan('Untuk menyimpan PDF, pilih "Simpan sebagai PDF" di jendela cetak.');
   window.print();
@@ -318,14 +362,37 @@ function isiTtd(data) {
     label.append(c, x);
     return label;
   }));
+  $('#isi-libur').replaceChildren(...(ttd.libur || []).map(barisLibur));
   gambarWali();
+}
+function barisLibur(x = {}) {
+  const isian = (type, value, label) => { const i = Object.assign(el('input'), { type, value: value || '', maxLength: 100 }); i.setAttribute('aria-label', label); return i; };
+  const mulai = isian('date', x.mulai, 'Libur mulai'), sampai = isian('date', x.sampai, 'Libur sampai');
+  mulai.onchange = () => { if (!sampai.value || sampai.value < mulai.value) sampai.value = mulai.value; };
+  const hapus = tombol('Hapus', () => tr.remove());
+  hapus.type = 'button';
+  const tr = barisTabel(mulai, sampai, isian('text', x.ket, 'Keterangan libur'), hapus);
+  return tr;
+}
+$('#tambah-libur').onclick = () => { const tr = barisLibur(); $('#isi-libur').append(tr); tr.querySelector('input').focus(); };
+function akunWali(w) {
+  const isi = el('span', { aktif: 'Aktif ', default: 'Password masih NIP' }[w?.akun] || 'Isi NIP, lalu Simpan');
+  if (w?.akun !== 'aktif') return isi;
+  const b = tombol('Reset password', () => confirm(`Kembalikan password ${w.nama || w.nip} menjadi NIP?`) && coba(async () => {
+    await panggil('resetWali', token, w.nip);
+    w.akun = 'default';
+    isi.textContent = 'Password kembali ke NIP';
+  }));
+  b.type = 'button';
+  isi.append(b);
+  return isi;
 }
 function gambarWali() {
   const kelas = [...new Set([...dataRekap.map((m) => m.kelas), ...ttd.wali.map((w) => w.kelas)])].sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
   $('#isi-wali').replaceChildren(...kelas.map((k) => {
     const w = ttd.wali.find((x) => x.kelas === k);
     const isian = (nilai, label) => { const i = Object.assign(el('input'), { value: nilai || '', maxLength: 100 }); i.setAttribute('aria-label', `${label} ${k}`); return i; };
-    const tr = barisTabel(k, isian(w?.nama, 'Nama wali kelas'), isian(w?.nip, 'NIP wali kelas'));
+    const tr = barisTabel(k, isian(w?.nama, 'Nama wali kelas'), isian(w?.nip, 'NIP wali kelas'), akunWali(w));
     tr.dataset.kelas = k;
     return tr;
   }));
@@ -393,6 +460,7 @@ $('#lokasi-ini').onclick = async () => {
   } catch (e) { $('#info-lokasi').textContent = e.message; }
 };
 const bacaTtd = () => ({
+  libur: [...$('#isi-libur').children].map((tr) => { const [mulai, sampai, ket] = [...tr.querySelectorAll('input')].map((i) => i.value); return { mulai, sampai, ket }; }).filter((x) => x.mulai || x.sampai || x.ket.trim()),
   ...(ttd.notif && ttd.notif.siap ? { notif: [...document.querySelectorAll('#jenis-wa input:checked')].map((c) => c.value) } : {}),
   lokasi: { aktif: $('#lokasi-aktif').checked, ...bacaKoordinat(), radius: Number($('#radius').value) || null },
   kepala: $('#kepala').value, nipKepala: $('#nip-kepala').value, kota: $('#kota').value,
@@ -446,24 +514,66 @@ $('#form-sekolah').onsubmit = (e) => {
     } catch (g) { $('#hasil-sekolah').textContent = ''; throw g; }
   });
 };
+function masuk(r) {
+  token = r.token;
+  wali = r.peran === 'wali';
+  tampilSekolah(r);
+  $('#judul-guru').textContent = wali ? `Wali Kelas ${r.kelas.join(', ')}` : 'Presensi Murid';
+  $('#tab-murid').hidden = $('#tab-pengaturan').hidden = wali;
+  $('#ganti').hidden = !wali;
+  if (wali) ttd = r.ttd;
+  else {
+    $('#nama-sekolah').value = r.sekolah;
+    pakaiLogo(r.logo);
+    isiTtd(r.ttd);
+  }
+  if (r.harusGanti) return;
+  hariIni = $('#tanggal').value = r.tanggal;
+  lupakanHadir();
+  dataRekap = [];
+  catatanLaporan = null;
+  pakaiPeriode();
+  $('#login').hidden = true;
+  $('#guru').hidden = false;
+  pilihTab('rekap');
+  coba(muatRekap);
+  kirimNotif(1);
+}
 $('#login').onsubmit = async (e) => {
   e.preventDefault();
   $('#login-galat').textContent = 'Memeriksa…';
   try {
-    const r = await panggil('masukGuru', $('#password').value);
-    token = r.token;
+    const sandi = $('#password').value;
+    const r = await panggil('masukGuru', sandi, $('#username').value);
     $('#password').value = $('#login-galat').textContent = '';
-    tampilSekolah(r);
-    $('#nama-sekolah').value = r.sekolah;
-    pakaiLogo(r.logo);
-    isiTtd(r.ttd);
-    hariIni = $('#tanggal').value = r.tanggal;
-    pakaiPeriode();
-    $('#login').hidden = true;
-    $('#guru').hidden = false;
-    pilihTab('rekap');
-    coba(muatRekap);
+    masuk(r);
+    if (r.harusGanti) bukaGanti(sandi);
   } catch (g) { $('#login-galat').textContent = g.message; }
+};
+let wajibGanti = false;
+function bukaGanti(lama = '') {
+  wajibGanti = Boolean(lama);
+  $('#form-ganti').reset();
+  $('#sandi-lama').value = lama;
+  $('#baris-lama').hidden = wajibGanti;
+  $('#ganti-batal').textContent = wajibGanti ? 'Keluar' : 'Batal';
+  $('#ganti-info').textContent = wajibGanti ? 'Password Anda masih NIP. Buat password baru untuk melanjutkan.' : '';
+  $('#ganti-galat').textContent = '';
+  $('#dialog-ganti').showModal();
+}
+$('#ganti').onclick = () => bukaGanti();
+$('#ganti-batal').onclick = () => { if (wajibGanti) $('#keluar').click(); else $('#dialog-ganti').close(); };
+$('#dialog-ganti').oncancel = (e) => { if (wajibGanti) e.preventDefault(); };
+$('#form-ganti').onsubmit = async (e) => {
+  e.preventDefault();
+  if ($('#sandi-baru').value !== $('#sandi-ulang').value) { $('#ganti-galat').textContent = 'Kedua password baru belum sama.'; return; }
+  $('#ganti-galat').textContent = 'Menyimpan…';
+  try {
+    const r = await panggil('gantiPassword', token, $('#sandi-lama').value, $('#sandi-baru').value);
+    $('#form-ganti').reset();
+    $('#dialog-ganti').close();
+    masuk(r);
+  } catch (g) { if (g.kunci) kembaliMasuk(g.message); else $('#ganti-galat').textContent = g.message; }
 };
 </script>
 </body></html>
