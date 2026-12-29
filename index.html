@@ -5,14 +5,18 @@
 <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js" integrity="sha384-M5nePoB6/w/a9JhtegEibSLGiJy/+QMZZMfvcxjWVCQW/HPwrQ7i21V/Px/8AyVA" crossorigin="anonymous"></script>
 <script src="config.js"></script><script src="umum.js"></script>
 </head><body>
-<main id="kiosk" class="kiosk"><header><div class="identitas"><img id="logo" alt="" hidden><div><p id="sekolah" hidden></p><h1 id="kelas">Presensi Murid</h1></div></div><span id="jam"></span></header>
+<main id="kiosk" class="kiosk"><header><div class="identitas"><img id="logo" alt="" hidden><div><p id="sekolah" hidden></p><h1 id="kelas">Presensi Murid</h1></div></div><div class="kanan-atas"><button id="ganti-kelas" hidden>Ganti kelas</button><span id="jam"></span></div></header>
+<section id="pilih" hidden><p id="pilih-libur" hidden></p><div id="daftar-kelas" class="daftar-kelas"></div></section>
 <div class="bingkai" id="bingkai"><video id="video" playsinline muted></video><button id="suara" hidden>Aktifkan suara</button></div>
 <div id="pesan" role="status" aria-live="polite"><strong id="judul">Menyiapkan kamera…</strong><span id="rinci"></span></div></main>
 <script>
 /* Kode ada setelah tanda # sehingga tidak ikut terkirim ke penyedia hosting. */
-const KODE = new URLSearchParams(location.hash.slice(1)).get('k') || '';
+const alamat = new URLSearchParams(location.hash.slice(1));
+const SEKOLAH = alamat.get('s') || '';   // satu tautan: murid memilih kelas
+let KODE = alamat.get('k') || '';        // tautan satu kelas
 const video = $('#video');
 const BATAS_TANTANGAN = 8000;
+const BATAS_DIAM = 60000; // tanpa wajah selama ini, kembali ke pilihan kelas
 const audio = new AudioContext();
 
 /* Browser menahan suara sampai layar disentuh sekali. */
@@ -35,7 +39,18 @@ function bunyiBerhasil() {
   });
 }
 
-const jeda = (ms) => new Promise((r) => setTimeout(r, ms));
+/* Tombol "Ganti kelas" menghentikan jeda yang sedang berjalan, di mana pun alurnya. */
+const KEMBALI = Object.assign(new Error('kembali'), { kembali: true });
+let mintaKembali = false;
+let putusJeda = null;
+let diamSejak = 0;
+const jeda = (ms) => new Promise((r, tolak) => {
+  if (mintaKembali) return tolak(KEMBALI);
+  const t = setTimeout(() => { putusJeda = null; r(); }, ms);
+  putusJeda = () => { clearTimeout(t); putusJeda = null; tolak(KEMBALI); };
+});
+$('#ganti-kelas').onclick = () => { mintaKembali = true; putusJeda?.(); };
+const terlaluLama = () => SEKOLAH && Date.now() - diamSejak > BATAS_DIAM;
 
 function tampil(judul, rinci = '', kelas = '') {
   if ($('#judul').textContent !== judul) $('#judul').textContent = judul;
@@ -72,17 +87,21 @@ async function segarkanPosisi() {
   }
 }
 /* Tidak ditunggu: WhatsApp yang lambat atau gagal tidak boleh menahan antrean murid. */
-const kirimNotif = () => { panggil('kirimNotif', KODE).catch(() => {}); };
-async function muatJadwal() {
+const kirimNotif = () => { panggil('kirimNotif', KODE || SEKOLAH).catch(() => {}); };
+async function panggilDenganLokasi(fungsi, kode) {
   if (posisi) await segarkanPosisi();
-  let info = await panggil('infoKelas', KODE, posisi);
+  let info = await panggil(fungsi, kode, posisi);
   if (info.perluLokasi) {
     tampil('Memeriksa lokasi…', 'Izinkan akses lokasi bila diminta');
     await segarkanPosisi();
-    info = await panggil('infoKelas', KODE, posisi);
+    info = await panggil(fungsi, kode, posisi);
   }
   if (info.lokasiGalat) throw Object.assign(new Error(info.lokasiGalat), { lokasi: true });
   tampilSekolah(info);
+  return info;
+}
+async function muatJadwal() {
+  const info = await panggilDenganLokasi('infoKelas', KODE);
   jadwal = { ...info, diambil: Date.now() };
   kirimNotif();
 }
@@ -99,6 +118,7 @@ function sesiSekarang() {
 
 async function satuPresensi(sesi) {
   const awal = await ambilLurus('Lihat lurus ke kamera', 0, (h) => {
+    if (h.masalah !== 'kosong') diamSejak = Date.now(); else if (terlaluLama()) throw KEMBALI;
     if (sesiSekarang() !== sesi || (h.masalah && basi())) throw Object.assign(new Error('ulang'), { ulang: true });
   });
 
@@ -133,19 +153,55 @@ async function satuPresensi(sesi) {
   tampil(r.nama, `${r.kelas} · ${r.baru ? '' : 'Sudah tercatat: '}${ket}${r.jam ? `, pukul ${r.jam}` : ''}`, 'sukses');
 }
 
-async function jalan() {
-  try {
-    /* Kamera baru dibuka setelah perangkat dipastikan berada di area sekolah. */
-    for (;;) {
-      try { await muatJadwal(); break; } catch (e) {
-        if (!e.lokasi) throw e;
-        tampil('Presensi tidak bisa dibuka', e.message, 'gagal');
-        await jeda(10000);
-      }
+/* Mengulang sampai perangkat berada di area sekolah; galat lain diteruskan. */
+async function sampaiDiSekolah(fn) {
+  for (;;) {
+    try { return await fn(); } catch (e) {
+      if (!e.lokasi) throw e;
+      layarPilih(false);
+      tampil('Presensi tidak bisa dibuka', e.message, 'gagal');
+      await jeda(10000);
     }
-    $('#kelas').textContent = `Presensi Kelas ${jadwal.kelas}`;
-    await Promise.all([Wajah.muat(), Wajah.kamera(video)]);
-  } catch (e) { return tampil('Belum siap', e.message, 'gagal'); }
+  }
+}
+let model = null;
+const muatModel = () => { model ??= Wajah.muat().catch((e) => { model = null; throw e; }); return model; };
+
+function layarPilih(buka) {
+  $('#pilih').hidden = !buka;
+  $('#bingkai').hidden = buka;
+  if (buka) { $('#kelas').textContent = 'Pilih kelasmu'; tampil('Ketuk kelasmu untuk presensi'); }
+}
+/* Selesai setelah murid mengetuk kelasnya. Daftar disegarkan tiap 5 menit. */
+async function pilihKelas() {
+  KODE = '';
+  tampil('Menyiapkan…');
+  for (;;) {
+    const info = await sampaiDiSekolah(() => panggilDenganLokasi('daftarKelas', SEKOLAH));
+    kirimNotif();
+    muatModel().catch(() => {});
+    layarPilih(true);
+    $('#pilih-libur').hidden = !info.libur;
+    $('#pilih-libur').textContent = `Hari ini libur: ${info.libur}`;
+    if (!info.kelas.length) tampil('Belum ada kelas', 'Admin perlu mengisi lembar Murid, lalu Simpan di tab Sekolah');
+    const kelas = await new Promise((r) => {
+      const t = setTimeout(() => r(null), 300000);
+      $('#daftar-kelas').replaceChildren(...info.kelas.sort((a, b) => a.localeCompare(b, 'id', { numeric: true })).map((k) => {
+        const b = Object.assign(document.createElement('button'), { textContent: k });
+        b.onclick = () => { clearTimeout(t); r(k); };
+        return b;
+      }));
+    });
+    if (kelas !== null) { KODE = `${SEKOLAH}:${kelas}`; return kelas; }
+  }
+}
+
+async function jalankanKelas() {
+  /* Kamera baru dibuka setelah perangkat dipastikan berada di area sekolah. */
+  await sampaiDiSekolah(muatJadwal);
+  $('#kelas').textContent = `Presensi Kelas ${jadwal.kelas}`;
+  await Promise.all([muatModel(), Wajah.kamera(video)]);
+  diamSejak = Date.now();
   for (;;) {
     try {
       if (basi()) await muatJadwal();
@@ -155,16 +211,44 @@ async function jalan() {
         if (!jadwal.aktif) tampil('Hari ini libur', jadwal.libur || 'Sampai jumpa di hari sekolah');
         else tampil('Presensi sedang ditutup', jamServer() < jadwal.jamPulang ? `Presensi pulang dibuka pukul ${jadwal.jamPulang}` : 'Sampai jumpa');
         await jeda(10000);
+        if (terlaluLama()) throw KEMBALI;
         continue;
       }
       await satuPresensi(sesi);
       await jeda(3000);
     } catch (e) {
       if (e.ulang) continue;
-      if (e.kunci) return tampil('Perangkat tidak aktif', e.message, 'gagal');
+      if (e.kembali || e.kunci) throw e;
       if (e.lokasi) jadwal.diambil = 0;
-      tampil(e.message, '', 'gagal');
+      tampil(e.message, SEKOLAH && /tidak dikenali/.test(e.message) ? 'Salah kelas? Ketuk "Ganti kelas"' : '', 'gagal');
       await jeda(e.lokasi ? 10000 : 2500);
+    }
+  }
+}
+
+async function jalan() {
+  for (;;) {
+    try {
+      mintaKembali = false;
+      if (SEKOLAH) {
+        const kelas = await pilihKelas();
+        layarPilih(false);
+        $('#kelas').textContent = `Presensi Kelas ${kelas}`;
+        $('#ganti-kelas').hidden = false;
+        tampil('Menyiapkan kamera…');
+      }
+      await jalankanKelas();
+    } catch (e) {
+      if (!e.kembali) {
+        layarPilih(false);
+        tampil(e.kunci ? 'Perangkat tidak aktif' : 'Belum siap', e.message, 'gagal');
+        /* Di tautan sekolah, murid masih bisa kembali ke pilihan kelas. */
+        if (!SEKOLAH || e.kunci) return;
+        await jeda(10000).catch(() => {});
+      }
+    } finally {
+      $('#ganti-kelas').hidden = true;
+      Wajah.mati(video);
     }
   }
 }

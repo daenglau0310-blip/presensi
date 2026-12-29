@@ -29,7 +29,9 @@
 <div class="panel" id="bagian-batang-telat"><h2 id="judul-batang-telat"></h2><div id="grafik-batang-telat"></div></div>
 <div class="panel gulir"><h2>Rekap per murid</h2><table><thead><tr><th>Nama</th><th>Kelas</th><th class="kanan">Hadir</th><th class="kanan">Izin</th><th class="kanan">Sakit</th><th class="kanan">Alpa</th><th class="kanan">Kosong</th><th class="kanan">Terlambat</th><th class="kanan">Menit</th><th class="kanan">Kehadiran</th></tr></thead><tbody id="isi-laporan"></tbody></table></div></div></section>
 <section id="murid" hidden><div class="panel gulir"><table><thead><tr><th>NIS</th><th>Nama</th><th>Kelas</th><th>Wajah</th><th></th></tr></thead><tbody id="isi-murid"></tbody></table></div></section>
-<section id="pengaturan" hidden><form id="form-sekolah" class="panel"><h2>Identitas sekolah</h2>
+<section id="pengaturan" hidden><form id="form-sekolah" class="panel"><h2>Tautan presensi</h2><p class="redup">Satu tautan untuk semua perangkat. Murid memilih kelas, lalu presensi wajah. Bagikan hanya ke perangkat sekolah.</p>
+<div class="baris ringkas"><label class="lebar-penuh">Tautan<input id="tautan" readonly></label><button type="button" id="salin-tautan">Salin</button><button type="button" id="ganti-tautan">Buat tautan baru</button><span id="info-tautan" role="status"></span></div>
+<h2 class="jarak">Identitas sekolah</h2>
 <div class="baris"><label>Nama sekolah<input id="nama-sekolah" maxlength="100"></label><label>Logo (PNG, JPG, atau SVG)<input id="berkas-logo" type="file" accept="image/*"></label></div>
 <p class="identitas ringkas"><img id="contoh-logo" alt="Logo yang akan disimpan" hidden><button type="button" id="hapus-logo" hidden>Hapus logo</button></p>
 <h2>Penandatangan hasil cetak</h2><div class="baris"><label>Kepala sekolah<input id="kepala" maxlength="100"></label><label>NIP kepala sekolah<input id="nip-kepala" maxlength="100"></label><label>Kota (untuk tanggal surat)<input id="kota" maxlength="100"></label></div>
@@ -44,7 +46,14 @@
 <div class="baris"><label>Koordinat (lintang, bujur)<input id="koordinat" placeholder="-6.200000, 106.816666" maxlength="60" size="26"></label><label>Radius (meter)<input type="number" id="radius" min="20" max="5000" value="150"></label><button type="button" id="lokasi-ini">Pakai lokasi perangkat ini</button></div>
 <p class="ringkas"><span id="info-lokasi" role="status"></span> <a id="lihat-peta" target="_blank" rel="noopener noreferrer" hidden>Lihat di Google Maps</a></p>
 <h2>Notifikasi WhatsApp</h2><p id="info-wa" class="redup"></p><div class="baris" id="jenis-wa"></div>
-<button class="utama">Simpan</button> <span id="hasil-sekolah" role="status"></span></form></section></main>
+<button class="utama">Simpan</button> <span id="hasil-sekolah" role="status"></span></form>
+<div class="panel"><h2>Portal murid</h2><p id="portal-info" class="redup">Memuat…</p>
+<div id="portal-isi" hidden><div class="baris ringkas" id="portal-kolom"></div><button type="button" id="cek-portal" class="utama">Periksa perubahan</button> <span id="portal-pesan" role="status"></span>
+<div id="portal-hasil" class="ringkas" hidden></div></div></div>
+<div class="panel" id="panel-naik"><h2>Kenaikan kelas</h2><p class="redup">Jalankan saat libur, sebelum tahun ajaran baru. Isi kelas tujuan, tulis <strong>Lulus</strong> untuk murid yang tamat, atau kosongkan bila tetap. Rekap lama tetap memakai kelas lama.</p>
+<p id="naik-terakhir" class="ringkas"></p><datalist id="kelas-tujuan"></datalist>
+<div id="naik-isian"><div class="gulir ringkas"><table><thead><tr><th>Kelas sekarang</th><th>Murid</th><th>Naik ke</th><th>Tinggal kelas</th></tr></thead><tbody id="isi-naik"></tbody></table></div><button type="button" id="naikkan" class="utama">Naikkan kelas</button></div>
+<button type="button" id="batal-naik" hidden>Batalkan kenaikan kelas hari ini</button> <span id="hasil-naik" role="status"></span></div></section></main>
 <dialog id="daftar"><h2 id="daftar-nama"></h2><div class="bingkai"><video id="video" playsinline muted></video></div>
 <p id="petunjuk" role="status">Menyiapkan kamera…</p>
 <label class="setuju"><input type="checkbox" id="setuju"><span>Orang tua/wali sudah menyetujui penggunaan data wajah untuk presensi.</span></label>
@@ -114,7 +123,7 @@ async function muatDetail() {
   try {
     const { catatan } = await panggil('rekapRentang', token, dari, sampai, m.nis);
     if (!masihSama()) return;
-    const [r] = susunRekap([m], catatan).kelas[0].murid;
+    const r = { jumlah: jumlahkan(catatan) };
     $('#detail-ringkas').textContent = catatan.length
       ? `Hadir ${r.jumlah[0]} · Izin ${r.jumlah[1]} · Sakit ${r.jumlah[2]} · Alpa ${r.jumlah[3]} · Terlambat ${r.jumlah[5]} kali, ${r.jumlah[6]} menit`
       : 'Belum ada catatan pada tanggal itu.';
@@ -145,18 +154,27 @@ function kirimNotif(detik) {
 }
 async function muatRekap() {
   $('#ringkas').textContent = 'Memuat…';
-  const hasil = await panggil('daftarHari', token, $('#tanggal').value);
+  let hasil;
+  try { hasil = await panggil('daftarHari', token, $('#tanggal').value); } catch (e) {
+    /* Jangan biarkan tabel tanggal lain terlihat di bawah tanggal yang gagal dimuat. */
+    $('#ringkas').textContent = ''; $('#isi-rekap').replaceChildren(); $('#hadirkan').disabled = true;
+    throw e;
+  }
   dataRekap = hasil.murid;
   liburHari = hasil.libur;
   gambarNotif(hasil.notif);
+  isiPilihanKelas();
+  gambarRekap();
+  gambarMurid();
+}
+/* Termasuk kelas lama yang hanya ada di periode laporan. */
+function isiPilihanKelas() {
   const pilih = $('#kelas');
   const lama = pilih.value;
-  const daftar = [...new Set(dataRekap.map((r) => r.kelas))];
+  const daftar = [...new Set([...dataRekap, ...(laporan?.anggota || [])].map((r) => r.kelas))].sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
   const satu = wali && daftar.length === 1;
   pilih.replaceChildren(...(satu ? [] : [new Option('Semua kelas', '')]), ...daftar.map((k) => new Option(k, k)));
   pilih.value = satu ? daftar[0] : daftar.includes(lama) ? lama : '';
-  gambarRekap();
-  gambarMurid();
 }
 /* Satu klik mengisi Hadir untuk semua yang belum tercatat; bisa dibatalkan. */
 let hadirTerakhir = null;
@@ -275,7 +293,7 @@ function pilihTab(nama) {
 
 $('#tab-rekap').onclick = () => pilihTab('rekap');
 $('#tab-laporan').onclick = () => { pilihTab('laporan'); muatLaporan(); };
-$('#tab-pengaturan').onclick = () => { pilihTab('pengaturan'); isiTtd(); };
+$('#tab-pengaturan').onclick = () => { pilihTab('pengaturan'); isiTtd(); muatPortal(); };
 $('#tab-murid').onclick = () => pilihTab('murid');
 $('#tanggal').onchange = () => { lupakanHadir(); return $('#tanggal').value && coba(muatRekap); };
 $('#kelas').onchange = () => { lupakanHadir(); gambarRekap(); gambarMurid(); if (!$('#laporan').hidden) tampilLaporan(); };
@@ -285,30 +303,32 @@ $('#rekam').onclick = rekam;
 $('#batal').onclick = () => dialog.close();
 dialog.onclose = () => { Wajah.mati(video); muridAktif = null; };
 /* Data laporan dimuat sekali per rentang, lalu dipakai grafik, cetak, dan Excel. */
-let catatanLaporan = null;
+let laporan = null;
 let permintaan = 0;
-const muridTerpilih = () => dataRekap.filter((m) => !$('#kelas').value || m.kelas === $('#kelas').value);
+const rekapTerpilih = () => susunRekap(laporan, $('#kelas').value);
 const pesanLaporan = (t) => { $('#pesan-laporan').textContent = t; };
 
 function tampilLaporan() {
-  const ada = Boolean(catatanLaporan?.length && muridTerpilih().length);
+  const rekap = laporan && rekapTerpilih();
+  const ada = Boolean(rekap?.kelas.length);
   $('#isi-hasil').hidden = !ada;
   $('#tombol-cetak').disabled = $('#tombol-excel').disabled = !ada;
-  if (!catatanLaporan) return;
+  if (!laporan) return;
   pesanLaporan(ada ? '' : 'Belum ada catatan kehadiran pada periode ini.');
-  if (ada) gambarLaporan(susunRekap(muridTerpilih(), catatanLaporan), $('#kelas').value);
+  if (ada) gambarLaporan(rekap, $('#kelas').value);
 }
 function muatLaporan() {
   const nomor = ++permintaan;
-  catatanLaporan = null;
+  laporan = null;
   tampilLaporan();
   if (!$('#dari').value || !$('#sampai').value) return pesanLaporan('Isi tanggal Dari dan Sampai.');
   pesanLaporan('Memuat…');
   coba(async () => {
     try {
-      const { catatan } = await panggil('rekapRentang', token, $('#dari').value, $('#sampai').value);
+      const hasil = await panggil('rekapRentang', token, $('#dari').value, $('#sampai').value);
       if (nomor !== permintaan) return;
-      catatanLaporan = catatan;
+      laporan = hasil;
+      isiPilihanKelas();
       tampilLaporan();
     } catch (g) { if (nomor === permintaan) { pesanLaporan(''); throw g; } }
   });
@@ -329,14 +349,14 @@ let tundaUkuran;
 window.addEventListener('resize', () => { clearTimeout(tundaUkuran); tundaUkuran = setTimeout(() => { if (!$('#laporan').hidden) tampilLaporan(); }, 200); });
 
 $('#tombol-cetak').onclick = () => coba(async () => {
-  gambarCetak($('#cetak'), susunRekap(muridTerpilih(), catatanLaporan), {
+  gambarCetak($('#cetak'), rekapTerpilih(), {
     sekolah: $('#sekolah').textContent, logo: $('#logo').getAttribute('src'), dari: $('#dari').value, sampai: $('#sampai').value, ttd, hariIni, grafik: $('#cetak-grafik').checked });
   await Promise.all([...$('#cetak').querySelectorAll('img')].map((g) => g.decode().catch(() => {})));
   pesanLaporan('Untuk menyimpan PDF, pilih "Simpan sebagai PDF" di jendela cetak.');
   window.print();
 });
 $('#tombol-excel').onclick = () => {
-  unduhExcel(susunRekap(muridTerpilih(), catatanLaporan), muridTerpilih(), catatanLaporan,
+  unduhExcel(rekapTerpilih(), laporan.catatan,
     `Rekap ${$('#kelas').value || 'semua kelas'} ${$('#dari').value} sampai ${$('#sampai').value}.xlsx`.replace(/[\\/:*?"<>|]/g, '-'));
   pesanLaporan('File Excel diunduh.');
 };
@@ -344,6 +364,7 @@ $('#tombol-excel').onclick = () => {
 let ttd = { kepala: '', nipKepala: '', kota: '', wali: [] };
 function isiTtd(data) {
   if (data) ttd = data;
+  $('#tautan').value = ttd.kodeSekolah ? `${new URL('./', location.href)}#s=${ttd.kodeSekolah}` : '';
   $('#kepala').value = ttd.kepala;
   $('#nip-kepala').value = ttd.nipKepala;
   $('#kota').value = ttd.kota;
@@ -363,6 +384,8 @@ function isiTtd(data) {
     return label;
   }));
   $('#isi-libur').replaceChildren(...(ttd.libur || []).map(barisLibur));
+  $('#hasil-naik').textContent = '';
+  gambarNaik();
   gambarWali();
 }
 function barisLibur(x = {}) {
@@ -373,6 +396,154 @@ function barisLibur(x = {}) {
   hapus.type = 'button';
   const tr = barisTabel(mulai, sampai, isian('text', x.ket, 'Keterangan libur'), hapus);
   return tr;
+}
+$('#salin-tautan').onclick = async () => {
+  $('#tautan').select();
+  try { await navigator.clipboard.writeText($('#tautan').value); $('#info-tautan').textContent = 'Tersalin.'; }
+  catch { $('#info-tautan').textContent = 'Tekan Ctrl+C untuk menyalin.'; }
+};
+$('#ganti-tautan').onclick = () => confirm('Buat tautan baru? Semua perangkat yang memakai tautan ini harus dibuka ulang dengan tautan baru.') && coba(async () => {
+  ttd.kodeSekolah = (await panggil('gantiTautanSekolah', token)).kode;
+  $('#tautan').value = `${new URL('./', location.href)}#s=${ttd.kodeSekolah}`;
+  $('#info-tautan').textContent = 'Tautan baru siap. Tautan lama tidak berlaku.';
+});
+/* Tebakan awal: 7A ke 8A, VII-1 ke VIII-1. Tingkat tertinggi yang ada dianggap lulus. */
+const ROMAWI = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+function tingkat(kelas) {
+  const m = /^(\d{1,2}|[IVX]+)(?![IVX\d])(.*)$/.exec(kelas);
+  const n = m && (Number(m[1]) || ROMAWI.indexOf(m[1]));
+  return n > 0 && n <= 12 ? { n, romawi: !/^\d/.test(m[1]), sisa: m[2] } : null;
+}
+function gambarNaik() {
+  const { terakhir, bisaBatal } = ttd.kenaikan || {};
+  $('#naik-terakhir').textContent = terakhir ? `Terakhir dijalankan: ${tanggalPanjang(terakhir)}.` : '';
+  $('#batal-naik').hidden = !bisaBatal;
+  $('#naik-isian').hidden = terakhir === hariIni || Boolean(ttd.portal);
+  $('#panel-naik').hidden = Boolean(ttd.portal) && !bisaBatal;
+  const kelas = [...new Set(dataRekap.map((m) => m.kelas))].sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
+  const puncak = Math.max(...kelas.map((k) => tingkat(k)?.n || 0));
+  $('#kelas-tujuan').replaceChildren(...['Lulus', ...kelas].map((k) => new Option(k, k)));
+  $('#isi-naik').replaceChildren(...kelas.map((k) => {
+    const murid = dataRekap.filter((m) => m.kelas === k), t = tingkat(k);
+    const ke = Object.assign(el('input'), { placeholder: 'Tetap', maxLength: 30, value: !t ? '' : t.n === puncak ? 'Lulus' : (t.romawi ? ROMAWI[t.n + 1] : t.n + 1) + t.sisa });
+    ke.setAttribute('list', 'kelas-tujuan');
+    ke.setAttribute('aria-label', `Kelas ${k} naik ke`);
+    const rinci = el('details'), judul = el('summary', 'Tidak ada');
+    rinci.append(judul, ...murid.map((m) => {
+      const l = el('label'), c = Object.assign(el('input'), { type: 'checkbox', value: m.nis });
+      l.className = 'setuju';
+      l.append(c, m.nama);
+      return l;
+    }));
+    rinci.onchange = () => { const n = rinci.querySelectorAll(':checked').length; judul.textContent = n ? `${n} murid` : 'Tidak ada'; };
+    const tr = barisTabel(k, String(murid.length), ke, rinci);
+    tr.dataset.kelas = k;
+    return tr;
+  }));
+}
+$('#naikkan').onclick = () => coba(async () => {
+  const peta = {}, tinggal = [], ringkas = [];
+  for (const tr of $('#isi-naik').children) {
+    const k = tr.dataset.kelas, ke = tr.querySelector('input').value.trim(), t = [...tr.querySelectorAll(':checked')].map((c) => c.value);
+    if (!ke || ke === k) continue;
+    peta[k] = ke;
+    tinggal.push(...t);
+    ringkas.push(`${k} → ${ke}: ${Number(tr.children[1].textContent) - t.length} murid${t.length ? ` (${t.length} tinggal kelas)` : ''}`);
+  }
+  if (!ringkas.length) { $('#hasil-naik').textContent = 'Isi kelas tujuan dulu.'; return; }
+  if (!confirm(`Jalankan kenaikan kelas?\n\n${ringkas.join('\n')}\n\nMurid yang lulus dikeluarkan dari lembar Murid. Bisa dibatalkan hari ini saja.`)) return;
+  $('#naikkan').disabled = true;
+  $('#hasil-naik').textContent = 'Memproses…';
+  try {
+    const r = await panggil('naikKelas', token, { peta, tinggal });
+    await setelahNaik(r.ttd, `${r.naik} murid naik kelas, ${r.lulus} lulus. Perbarui wali kelas di atas, lalu klik Simpan.`);
+  } catch (g) { $('#hasil-naik').textContent = ''; throw g; } finally { $('#naikkan').disabled = false; }
+});
+$('#batal-naik').onclick = () => confirm('Kembalikan semua murid ke kelas sebelumnya?') && coba(async () => {
+  $('#hasil-naik').textContent = 'Memproses…';
+  try { await setelahNaik((await panggil('batalNaikKelas', token)).ttd, 'Kenaikan kelas dibatalkan.'); } catch (g) { $('#hasil-naik').textContent = ''; throw g; }
+});
+/* Portal murid: pilih kolom, periksa perbedaan, baru sinkronkan. */
+const KOLOM_PORTAL = [['nis', 'NIS'], ['nama', 'Nama'], ['kelas', 'Kelas'], ['wa', 'No. WA orang tua (opsional)'], ['status', 'Status murid (opsional)']];
+function muatPortal(tab) {
+  $('#portal-hasil').hidden = true;
+  $('#portal-pesan').textContent = '';
+  return coba(async () => {
+    let r;
+    try { r = await panggil('susunanPortal', token, tab || ''); } catch (g) { $('#portal-info').textContent = g.message; $('#portal-isi').hidden = true; if (g.kunci) throw g; return; }
+    $('#portal-isi').hidden = !r.terhubung;
+    $('#portal-info').textContent = r.terhubung ? `Terhubung ke "${r.file}". Pastikan kolomnya benar, lalu periksa perubahan. Portal hanya dibaca, tidak pernah diubah.`
+      : 'Belum terhubung. Di Google Sheets presensi, jalankan menu Presensi > 5. Hubungkan Portal Murid.';
+    if (!r.terhubung) return;
+    const pilih = (judul, nama, isi, nilai) => {
+      const l = el('label', judul), s = el('select');
+      s.dataset.kolom = nama;
+      s.append(...isi.map(([v, t]) => new Option(t, v)));
+      s.value = nilai;
+      s.onchange = () => { $('#portal-hasil').hidden = true; };
+      l.append(s);
+      return l;
+    };
+    const tabs = pilih('Tab', 'tab', r.daftar.map((x) => [x, x]), r.tab);
+    tabs.querySelector('select').onchange = (e) => muatPortal(e.target.value);
+    $('#portal-kolom').replaceChildren(tabs, ...KOLOM_PORTAL.map(([k, judul]) => pilih(judul, k, [['', '– tidak ada –'], ...r.judul.map((x) => [x, x])], r.kolom[k] || '')));
+  });
+}
+$('#cek-portal').onclick = () => coba(async () => {
+  const kolom = Object.fromEntries([...document.querySelectorAll('#portal-kolom select')].map((s) => [s.dataset.kolom, s.value]));
+  $('#portal-hasil').hidden = true;
+  $('#portal-pesan').textContent = 'Memeriksa…';
+  $('#cek-portal').disabled = true;
+  try {
+    await panggil('simpanPortal', token, kolom.tab, kolom);
+    gambarPortal(await panggil('cekPortal', token));
+    $('#portal-pesan').textContent = '';
+  } catch (g) { $('#portal-pesan').textContent = g.message; if (g.kunci) throw g; } finally { $('#cek-portal').disabled = false; }
+});
+function gambarPortal(r) {
+  const rinci = (judul, isi) => { const d = el('details'); d.append(el('summary', `${judul}: ${isi.length}`), ...isi.map((x) => (typeof x === 'string' ? el('div', x) : x))); return d; };
+  const centang = (teks, nilai = false, value = '') => { const l = el('label'), c = Object.assign(el('input'), { type: 'checkbox', checked: nilai, value }); l.className = 'setuju'; l.append(c, el('span', teks)); return l; };
+  const wadah = $('#portal-hasil');
+  const bagian = [el('p', `${r.jumlah} murid aktif terbaca di portal.${r.keluar ? ` ${r.keluar} murid lulus/keluar dilewati.` : ''}`)];
+  if (r.curiga) bagian.push(Object.assign(el('p', 'Perhatian: lebih dari separuh murid presensi tidak ditemukan di portal. Periksa apakah kolom NIS yang dipilih sudah benar sebelum melanjutkan.'), { className: 'galat' }));
+  bagian.push(rinci('Murid baru', r.baru.map((m) => `${m.nama} (${m.kelas})`)), rinci('Pindah kelas', r.pindah.map((m) => `${m.nama}: ${m.dari} → ${m.kelas}`)), rinci('Nama berubah', r.nama.map((m) => `${m.dari} → ${m.nama}`)));
+  if (r.waUbah) bagian.push(el('p', `${r.waUbah} nomor WA akan diperbarui.`));
+  const hilang = rinci('Tidak ada di portal', r.hilang.map((m) => centang(`Keluarkan ${m.nama} (${m.kelas})`, false, m.nis)));
+  if (r.hilang.length) {
+    const semua = tombol('Pilih semua', () => { hilang.querySelectorAll('input').forEach((c) => { c.checked = true; }); });
+    semua.type = 'button';
+    hilang.querySelector('summary').after(semua);
+  }
+  bagian.push(hilang);
+  if (r.dilewati.length) bagian.push(rinci('Dilewati karena datanya belum benar', r.dilewati));
+  const wa = r.waBaru ? centang(`Isi ${r.waBaru} nomor WA yang belum ada di presensi. Centang hanya bila semua orang tua/wali ini sudah setuju menerima notifikasi.`) : null;
+  const tahun = centang('Ini kenaikan kelas (tahun ajaran baru)', r.saranTahunBaru);
+  if (wa) bagian.push(wa);
+  if (r.pindah.length || r.hilang.length) bagian.push(tahun);
+  const terapkan = tombol('Sinkronkan', () => coba(async () => {
+    const keluarkan = [...hilang.querySelectorAll(':checked')].map((c) => c.value), tahunBaru = tahun.querySelector('input').checked;
+    if (!confirm(`Terapkan perubahan?\n\n${r.baru.length} murid baru\n${r.pindah.length} pindah kelas\n${keluarkan.length} dikeluarkan dari presensi${tahunBaru ? '\n\nDicatat sebagai tahun ajaran baru.' : ''}`)) return;
+    terapkan.disabled = true;
+    $('#portal-pesan').textContent = 'Menyinkronkan…';
+    try {
+      const h = await panggil('sinkronPortal', token, { tanda: r.tanda, tahunBaru, waBaru: Boolean(wa?.querySelector('input').checked), keluarkan });
+      wadah.hidden = true;
+      await setelahNaik(h.ttd, '');
+      $('#portal-pesan').textContent = `Selesai: ${h.baru} murid baru, ${h.pindah} pindah kelas, ${h.keluar} dikeluarkan.`;
+    } catch (g) { $('#portal-pesan').textContent = g.message; if (g.kunci) throw g; } finally { terapkan.disabled = false; }
+  }), 'utama');
+  terapkan.type = 'button';
+  bagian.push(terapkan);
+  wadah.replaceChildren(...bagian);
+  wadah.hidden = false;
+}
+async function setelahNaik(data, pesan) {
+  ttd = data;
+  laporan = null;
+  $('#tanggal').value = hariIni;
+  await muatRekap();
+  isiTtd();
+  $('#hasil-naik').textContent = pesan;
 }
 $('#tambah-libur').onclick = () => { const tr = barisLibur(); $('#isi-libur').append(tr); tr.querySelector('input').focus(); };
 function akunWali(w) {
@@ -531,7 +702,7 @@ function masuk(r) {
   hariIni = $('#tanggal').value = r.tanggal;
   lupakanHadir();
   dataRekap = [];
-  catatanLaporan = null;
+  laporan = null;
   pakaiPeriode();
   $('#login').hidden = true;
   $('#guru').hidden = false;

@@ -15,14 +15,15 @@ function buatSvg(tag, atribut, isi = '') {
 function hitungLaporan({ tanggal, kelas }) {
   const murid = kelas.flatMap((k) => k.murid);
   const masuk = (m) => m.jumlah[0];
-  const rata = (daftar) => persen(daftar.reduce((n, m) => n + masuk(m), 0), daftar.length * tanggal.length);
+  const rata = (daftar) => persen(daftar.reduce((n, m) => n + masuk(m), 0), daftar.reduce((n, m) => n + m.hari, 0));
   return {
     murid, rata, masuk,
     total: JUDUL_STATUS.map((_, i) => murid.reduce((n, m) => n + m.jumlah[i], 0)),
     harian: tanggal.map((t, i) => {
       const n = murid.filter((m) => m.status[i] === 'hadir' || m.status[i] === 'terlambat').length;
-      return { tanggal: t, n, dari: murid.length, nilai: persen(n, murid.length), telat: murid.filter((m) => m.status[i] === 'terlambat').length, menit: murid.reduce((j, m) => j + m.menitHarian[i], 0) };
-    }),
+      const dari = murid.filter((m) => m.status[i] !== '-').length;
+      return { tanggal: t, n, dari, nilai: persen(n, dari), telat: murid.filter((m) => m.status[i] === 'terlambat').length, menit: murid.reduce((j, m) => j + m.menitHarian[i], 0) };
+    }).filter((h) => h.dari),
   };
 }
 
@@ -106,7 +107,7 @@ function gambarBatang(wadah, data, maks = 100, teks = teksPersen) {
 function gambarLaporan(rekap, kelasDipilih) {
   const l = hitungLaporan(rekap), hari = rekap.tanggal.length;
   gambarRingkasan($('#angka-angka'), l);
-  $('#catatan-laporan').textContent = `${l.murid.length} murid, ${hari} hari sekolah tercatat. Murid terlambat tetap dihitung hadir; hari tanpa catatan (Kosong) dihitung tidak hadir.`;
+  $('#catatan-laporan').textContent = `${new Set(l.murid.map((m) => m.nis)).size} murid, ${hari} hari sekolah tercatat. Murid terlambat tetap dihitung hadir; hari tanpa catatan (Kosong) dihitung tidak hadir. Murid dikelompokkan menurut kelasnya pada tanggal itu.`;
   gambarGaris($('#grafik-harian'), l.harian);
   const menit = (m) => m.jumlah[6], adaTelat = l.total[6] > 0;
   $('#kosong-telat').hidden = adaTelat;
@@ -123,14 +124,14 @@ function gambarLaporan(rekap, kelasDipilih) {
   if (kelasDipilih) {
     $('#judul-batang').textContent = 'Murid dengan kehadiran terendah';
     gambarBatang($('#grafik-batang'), [...l.murid].sort((a, b) => l.masuk(a) - l.masuk(b) || a.nama.localeCompare(b.nama)).slice(0, 10)
-      .map((m) => ({ nama: m.nama, nilai: persen(l.masuk(m), hari), rinci: `${m.nama}: masuk ${l.masuk(m)} dari ${hari} hari`, klik: () => bukaDetail(m) })));
+      .map((m) => ({ nama: m.nama, nilai: persen(l.masuk(m), m.hari), rinci: `${m.nama}: masuk ${l.masuk(m)} dari ${m.hari} hari`, klik: () => bukaDetail(m) })));
   } else {
     $('#judul-batang').textContent = 'Kehadiran per kelas';
     gambarBatang($('#grafik-batang'), rekap.kelas.map((k) => ({ nama: k.nama, nilai: l.rata(k.murid), rinci: `Kelas ${k.nama}: ${k.murid.length} murid` })));
   }
   $('#isi-laporan').replaceChildren(...l.murid.map((m) => {
     const tr = buatEl('tr');
-    tr.append(...[tombolNama(m), m.kelas, ...m.jumlah, teksPersen(persen(l.masuk(m), hari))].map((x, i) => { const td = buatEl('td', '', i > 1 ? 'kanan' : ''); td.append(x); return td; }));
+    tr.append(...[tombolNama(m), m.kelas, ...m.jumlah, teksPersen(persen(l.masuk(m), m.hari))].map((x, i) => { const td = buatEl('td', '', i > 1 ? 'kanan' : ''); td.append(x); return td; }));
     return tr;
   }));
 }

@@ -28,6 +28,11 @@ button.bahaya { color:var(--merah); }
 .kiosk header { align-items:center; gap:1rem; }
 #suara { position:absolute; right:.75rem; top:.75rem; }
 
+.kanan-atas { display:flex; align-items:center; gap:.75rem; } #pilih { align-self:start; }
+#pilih-libur { margin:0 0 1rem; padding:.75rem 1rem; border:1px solid var(--garis); border-radius:12px; background:#fff; text-align:center; font-weight:600; }
+.daftar-kelas { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:.8rem; } .daftar-kelas button { min-height:84px; font-size:1.5rem; font-weight:700; border-radius:14px; overflow-wrap:anywhere; } .daftar-kelas button:active { background:var(--biru); color:#fff; }
+.lebar-penuh { flex:1 1 280px; } .lebar-penuh input { width:100%; }
+
 /* Guru */
 .guru { max-width:1000px; margin:auto; padding:1rem; }
 .guru > header { display:flex; gap:.75rem; align-items:center; flex-wrap:wrap; margin-bottom:1rem; } .guru > header h1 { margin-right:auto; }
@@ -42,6 +47,8 @@ dialog .bingkai { aspect-ratio:4/3; margin:.75rem 0; } .setuju { display:flex; g
 
 .jarak { margin-top:1.5rem; } #form-ganti label { display:grid; gap:.2rem; margin-top:.75rem; }
 .aksi-laporan .setuju { display:flex; margin:0; align-items:center; font-size:1rem; color:inherit; }
+
+#portal-hasil details { margin:.6rem 0; } #portal-hasil details > div { padding:.15rem 0 .15rem 1.1rem; } #portal-hasil summary { cursor:pointer; min-height:32px; }
 
 /* Rekap dan grafik */
 .redup { color:var(--redup); margin:.75rem 0 0; font-size:.95rem; } .kanan { text-align:right; font-variant-numeric:tabular-nums; }
